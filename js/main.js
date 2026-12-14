@@ -11,6 +11,7 @@ import { createMode, MODES, DIFFICULTIES } from './modes.js';
 import { Hud } from './hud.js';
 import { Menu } from './ui.js';
 import { clamp, damp, lerp, rand, nextFrame } from './util.js';
+import { RenderPipeline } from './render.js';
 
 const DEG = Math.PI / 180;
 const EYE = 1.65, EYE_CROUCH = 1.15, RADIUS = 0.35;
@@ -82,10 +83,9 @@ class Game {
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.05;
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.autoClear = false;
     this.renderer = r;
+    this.pipeline = new RenderPipeline(r);
     this.applyQuality();
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.05, 500);
     this.camera.rotation.order = 'YXZ';
@@ -95,10 +95,13 @@ class Game {
     window.addEventListener('resize', () => this.onResize());
   }
 
+  // shadows, detail maps and extra lights are baked into the world, so the next run rebuilds it
   applyQuality() {
-    const hi = this.profile.settings.quality === 'high';
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, hi ? 2 : 1));
-    this.renderer.shadowMap.enabled = hi;
+    this.pipeline.setQuality(this.profile.settings.quality);
+    // the shadow map switch is compiled into each material's shader
+    for (const sc of [this.scene, this.viewScene, this.menuScene]) {
+      if (sc) sc.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    }
   }
 
   accent() { return operatorColors(this.profile.operator).accent; }
@@ -122,8 +125,13 @@ class Game {
         for (const m of ms) { for (const k of ['map', 'emissiveMap']) if (m[k]) m[k].dispose(); m.dispose(); }
       });
     }
+    if (this.scene && this.scene.environment) this.scene.environment.dispose();
     this.scene = new THREE.Scene();
     this.world = buildWorld(this.scene, { accent: this.accent(), quality: this.profile.settings.quality, map });
+    const th = this.world.theme;
+    this.scene.environment = this.pipeline.environmentFromSky(this.world.sky.material.map, {
+      strength: th.envStrength ?? 0.6, sunColor: th.sun[0], sunDir: new THREE.Vector3(...th.sun[2]), sunPower: th.sun[1] * 3,
+    });
     this.fx = new Effects(this.scene);
     this.dynSolids = [];
   }
@@ -195,7 +203,7 @@ class Game {
 
   onResize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.renderer.setSize(w, h, false);
+    this.pipeline.setSize(w, h);
     this.w = w; this.h = h;
     for (const c of [this.camera, this.viewCam, this.menuCam]) { c.aspect = w / h; c.updateProjectionMatrix(); }
     this.baseVfov = this.vfovFromH(this.profile.settings.fov);
@@ -317,7 +325,7 @@ class Game {
     this.teardownRun();
     this.session = { ...this.profile.session };
     const map = this.session.map || 'range';
-    if (!this.world || this.world.map !== map) { this.buildMap(map); this.renderer.compile(this.scene, this.camera); }
+    if (!this.world || this.world.map !== map || this.world.quality !== this.profile.settings.quality) { this.buildMap(map); this.renderer.compile(this.scene, this.camera); }
     this.renderer.toneMappingExposure = this.world.exposure;
     const p = this.player;
     p.pos.set(0, 0, 0); p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = 0.04; p.grounded = true; p.crouch = 0;
@@ -751,19 +759,14 @@ class Game {
     requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, (now - this.last) / 1000 || 0);
     this.last = now;
-    const r = this.renderer;
-    r.clear();
     if (this.state === 'menu' || this.state === 'results' || !this.mode) {
       this.updateMenu(dt);
-      r.render(this.menuScene, this.menuCam);
+      this.pipeline.render(this.menuScene, this.menuCam, null, dt);
       return;
     }
     if (this.state !== 'paused') this.tick(dt);
-    r.render(this.scene, this.camera);
-    if (this.viewmodel.cur && this.viewmodel.cur.holder.visible) {
-      r.clearDepth();
-      r.render(this.viewScene, this.viewCam);
-    }
+    const showView = this.viewmodel.cur && this.viewmodel.cur.holder.visible;
+    this.pipeline.render(this.scene, this.camera, showView ? { scene: this.viewScene, camera: this.viewCam } : null, dt);
     this.hud.update(dt, this.camera, this.w, this.h);
   };
 

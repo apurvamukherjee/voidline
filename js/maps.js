@@ -173,7 +173,7 @@ const basic = (o) => new THREE.MeshBasicMaterial({ toneMapped: false, ...o });
 // ---------- weather --------------------------------------------------------
 function makeWeather(kind, quality) {
   if (!kind) return null;
-  const hi = quality === 'high';
+  const hi = quality !== 'low';
   const n = { snow: hi ? 2200 : 900, rain: hi ? 1600 : 700, dust: hi ? 700 : 300, fireflies: 140 }[kind];
   const R = 22, HY = 14;
   const pos = new Float32Array(n * 3), seed = new Float32Array(n);
@@ -357,7 +357,7 @@ export const THEMES = {
       }
       const puddle = mat({ color: 0x0a0812, metalness: 1, roughness: 0.05 });
       for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CircleGeometry(rand(1, 2.4), 20), puddle); p.rotation.x = -Math.PI / 2; p.scale.x = rand(1, 2); p.position.set(rand(-12, 12), 0.006, -rand(6, 60)); g.add(p); }
-      if (quality === 'high') for (const [c, x, z] of [[0xff2bd6, -14, -20], [0x2be6ff, 14, -32], [0xff2bd6, 14, -46], [0x2be6ff, -14, -58]]) { const l = new THREE.PointLight(c, 40, 22, 1.8); l.position.set(x, 5, z); scene.add(l); ctx.extra.push(l); }
+      if (quality !== 'low') for (const [c, x, z] of [[0xff2bd6, -14, -20], [0x2be6ff, 14, -32], [0xff2bd6, 14, -46], [0x2be6ff, -14, -58]]) { const l = new THREE.PointLight(c, 40, 22, 1.8); l.position.set(x, 5, z); scene.add(l); ctx.extra.push(l); }
     },
   },
   overgrowth: {

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Render pipeline with three graphics tiers (High, Medium, Performance). High and Medium render in HDR with bloom on lights, neon and muzzle flashes, and High adds a vignette and film grain.
+- Image-based lighting for every map, built from its sky, so metal, glass and wet surfaces reflect the scene.
+- Normal maps generated from the painted textures on floors, walls and cover.
+
 ## [0.1.0] - 2026-11-05
 
 ### Added

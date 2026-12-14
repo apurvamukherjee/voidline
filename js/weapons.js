@@ -244,6 +244,8 @@ export function buildWeaponModel(id, opts = {}) {
     const mat = new THREE.SpriteMaterial({ map: flashStarTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     const f = new THREE.Sprite(mat); f.scale.setScalar(0.16); f.visible = false;
     const mat2 = new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    // HDR core so the flash blooms when post-processing is on
+    mat.color.setScalar(2.2); mat2.color.setScalar(1.8);
     const f2 = new THREE.Sprite(mat2); f2.scale.setScalar(0.12); f.add(f2);
     f2.scale.setScalar(0.8);
     info.muzzleObj.add(f);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { box, canvasTex, speckle } from './util.js';
+import { box, canvasTex, speckle, normalMapFrom } from './util.js';
 import { THEMES, makeWeather } from './maps.js';
+import { qualityTier } from './render.js';
 
 export const ARENA = { minX: -18, maxX: 18, minZ: -72, maxZ: 9, wallH: 7 };
 
@@ -60,6 +61,7 @@ export function textPlane(text, { w = 4, h = 1, color = '#ffffff', font = 'bold 
  */
 export function buildWorld(scene, { accent = '#ff3b3b', quality = 'high', map = 'range' } = {}) {
   const theme = THEMES[map] || THEMES.range;
+  const tier = qualityTier(quality);
   const solids = [];
   const colliders = [];
   const extra = [];
@@ -71,12 +73,14 @@ export function buildWorld(scene, { accent = '#ff3b3b', quality = 'high', map = 
   scene.add(sky);
 
   const hemi = new THREE.HemisphereLight(...theme.hemi);
+  // the sky environment (set by the caller) now supplies part of the ambient light
+  hemi.intensity *= 0.6;
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(theme.sun[0], theme.sun[1]);
   sun.position.set(...theme.sun[2]);
   sun.target.position.set(0, 0, -30);
-  sun.castShadow = quality === 'high';
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.castShadow = tier.shadows;
+  sun.shadow.mapSize.set(tier.shadowMap || 1024, tier.shadowMap || 1024);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 50, bottom: -50, near: 1, far: 220 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
@@ -193,7 +197,7 @@ export function buildWorld(scene, { accent = '#ff3b3b', quality = 'high', map = 
         const lamp = box(1.4, 0.05, 0.45, lampMat, x - sx * 0.6, H + 3.86, z, group); lamp.rotation.z = sx * 0.3; lamp.castShadow = false;
       }
     }
-    if (quality === 'high') {
+    if (tier.extras) {
       for (const z of [-12, -40]) {
         const p = new THREE.PointLight(theme.lamps || 0xffe7c4, 30, 40, 1.6);
         p.position.set(0, H + 2, z);
@@ -210,11 +214,38 @@ export function buildWorld(scene, { accent = '#ff3b3b', quality = 'high', map = 
   const weather = makeWeather(theme.weather, quality);
   if (weather) scene.add(weather.obj);
 
+  // surface detail: normal maps from the painted textures on everything you can stand on or shoot
+  if (tier.detailMaps) {
+    const made = new Map();
+    for (const m of solids) {
+      const mat = m.material;
+      if (!mat || !mat.isMeshStandardMaterial || !mat.map || mat.normalMap) continue;
+      if (!made.has(mat.map)) made.set(mat.map, normalMapFrom(mat.map, m === floor ? 2.5 : 2));
+      const n = made.get(mat.map);
+      if (n) { mat.normalMap = n; mat.needsUpdate = true; }
+    }
+  }
+
+  // emissive glow: unlit, untonemapped materials are pushed above 1 so bloom picks them up
+  const glow = tier.post ? 2.6 : 1;
+  if (glow !== 1) {
+    const seen = new Set();
+    scene.traverse((o) => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const mt of ms) {
+        if (seen.has(mt) || !mt.isMeshBasicMaterial || mt.toneMapped !== false) continue;
+        seen.add(mt);
+        // signs and labels only offset the tone curve; bare light strips glow
+        mt.color.multiplyScalar(mt.map ? 1.25 : glow);
+      }
+    });
+  }
+
   return {
-    solids, colliders, group, trims, neon, theme, map,
+    solids, colliders, group, trims, neon, theme, map, quality, sky, sun,
     exposure: theme.exposure || 1,
     spawn: { pos: new THREE.Vector3(0, 0, 0), yaw: 0 },
-    setAccent(c) { if (theme.trim === 'accent') { neon.color.set(c); pad.material.color.set(c); } },
+    setAccent(c) { if (theme.trim === 'accent') { neon.color.set(c).multiplyScalar(glow); pad.material.color.set(c).multiplyScalar(glow); } },
     update(dt, camPos, t) { if (weather) weather.update(dt, camPos, t); },
   };
 }

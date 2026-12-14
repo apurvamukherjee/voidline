@@ -149,7 +149,7 @@ Switching to the knife plays its flourish instantly, and `F` loops the inspect u
 Timed modes offer **Easy / Normal / Hard** (target size, speed and lifetime) and **30 / 60 / 90 s**, and every mode can be played on any of the six maps.
 
 ### Settings and progress
-- CS-scale sensitivity (cm/360 at 800 DPI is shown), ADS multiplier, horizontal FOV, crosshair style (cross, cross + dot, dot, circle, T), colour and size, dynamic crosshair, hold or toggle ADS, auto-reload, FPS counter, graphics quality.
+- CS-scale sensitivity (cm/360 at 800 DPI is shown), ADS multiplier, horizontal FOV, crosshair style (cross, cross + dot, dot, circle, T), colour and size, dynamic crosshair, hold or toggle ADS, auto-reload, FPS counter, graphics quality (High: soft shadows, bloom and film grade; Medium: shadows and bloom; Performance: neither).
 - **Career:** personal bests per mode, difficulty and duration, the last 15 sessions, and lifetime totals (shots, accuracy, kills, headshots, time trained). Everything is saved in `localStorage`.
 
 ---
@@ -188,7 +188,8 @@ js/hud.js         in-game HUD
 js/ui.js          menu tabs, loadout, operator, settings, career, pause, results
 js/audio.js       synthesized WebAudio sound effects
 js/storage.js     saved profile (settings, loadout, bests, history)
-vendor/           three.js r160 (MIT)
+js/render.js      render pipeline: quality tiers, HDR post-processing, sky lighting
+vendor/           three.js r160 and its post-processing addons (MIT)
 docs/media/       trailer (MP4 + subtitles + GIF), screenshots, README banner
 assets/           logo (SVG), icons, link-preview image
 favicon.svg/.ico  tab icons; site.webmanifest for install / home screen

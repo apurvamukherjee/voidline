@@ -71,3 +71,40 @@ export function radialSprite(inner, outer, size = 128) {
 }
 
 export const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+
+// Tangent-space normal map derived from a canvas texture's brightness, so painted
+// grain, seams and panel lines catch the light. Returns null for non-canvas textures.
+export function normalMapFrom(tex, strength = 2) {
+  const src = tex && tex.image;
+  if (!src || !src.getContext) return null;
+  const w = src.width, h = src.height;
+  const px = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) lum[i] = (px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114) / 255;
+  // 3x3 box blur first so single-pixel speckle reads as grain, not sparkle
+  const soft = new Float32Array(w * h);
+  const at = (a, x, y) => a[((y + h) % h) * w + ((x + w) % w)];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += at(lum, x + i, y + j);
+    soft[y * w + x] = s / 9;
+  }
+  const out = canvasTex(w, h, (ctx) => {
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (at(soft, x + 1, y) - at(soft, x - 1, y)) * strength;
+      const dy = (at(soft, x, y + 1) - at(soft, x, y - 1)) * strength;
+      const inv = 1 / Math.hypot(dx, dy, 1);
+      const o = (y * w + x) * 4;
+      d[o] = (-dx * inv * 0.5 + 0.5) * 255;
+      d[o + 1] = (dy * inv * 0.5 + 0.5) * 255;
+      d[o + 2] = (inv * 0.5 + 0.5) * 255;
+      d[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }, { srgb: false });
+  out.wrapS = tex.wrapS; out.wrapT = tex.wrapT;
+  out.repeat.copy(tex.repeat);
+  return out;
+}
