@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { AudioSys } from './audio.js';
-import { loadProfile, saveProfile } from './storage.js';
-import { WEAPONS, Viewmodel, setOperatorColors, buildWeaponModel } from './weapons.js';
+import { loadProfile, saveProfile, DEFAULTS } from './storage.js';
+import { WEAPONS, Viewmodel, setOperatorColors, buildWeaponModel, applySkin } from './weapons.js';
 import { buildAvatar, operatorColors, BOT_LOOK, OPERATORS } from './avatar.js';
 import { KNIFE_LENGTH } from './knives.js';
 import { buildWorld, buildMenuStage, ARENA } from './world.js';
 import { THEMES } from './maps.js';
 import { Effects } from './effects.js';
 import { createMode, MODES, DIFFICULTIES, DURATIONS } from './modes.js';
-import { MISSIONS, REGIONS, evaluate, applyResult, missionState } from './campaign.js';
+import { MISSIONS, REGIONS, evaluate, applyResult, missionState, reconcileUnlocks } from './campaign.js';
+import { SKINS, enforceLocks } from './armory.js';
+import { Powers } from './powers.js';
 import { Hud } from './hud.js';
 import { Menu } from './ui.js';
 import { clamp, damp, lerp, rand, nextFrame } from './util.js';
@@ -21,6 +23,9 @@ const $ = (id) => document.getElementById(id);
 class Game {
   constructor() {
     this.profile = loadProfile({ modes: MODES, difficulties: DIFFICULTIES, durations: DURATIONS, maps: THEMES, weapons: WEAPONS, operators: OPERATORS, qualities: Object.keys(QUALITY) });
+    // a save from before a reward existed gets it now; anything not earned is taken back off
+    reconcileUnlocks(this.profile.campaign);
+    enforceLocks(this.profile, DEFAULTS);
     this.mission = null;
     this.audio = new AudioSys();
     this.audio.setVolume(this.profile.settings.volume);
@@ -142,6 +147,7 @@ class Game {
     this.viewmodel = new Viewmodel(this.viewScene);
     for (const id of Object.keys(WEAPONS)) this.viewmodel.prepare(id);
     this.applyOperator();
+    this.powers = new Powers(this);
   }
 
   initMenuStage() {
@@ -166,12 +172,15 @@ class Game {
     s.clear();
     if (!id) return;
     const m = buildWeaponModel(id);
-    const len = { ar: 1.2, smg: 0.75, sniper: 1.55, shotgun: 1.15, pistol: 0.35, ...KNIFE_LENGTH }[id] || 1;
+    applySkin(m.group, this.skinOf(id));
+    const len = { ar: 1.2, smg: 0.75, sniper: 1.55, shotgun: 1.15, pistol: 0.35, dmr: 1.45, ...KNIFE_LENGTH }[id] || 1;
     m.group.scale.setScalar(Math.min(m.melee ? 3.2 : 2.4, (m.melee ? 0.95 : 1.15) / len));
     this.showcaseInfo = m;
     m.group.position.z = 0.1 * m.group.scale.x;
     s.add(m.group);
   }
+
+  skinOf(id) { return SKINS[this.profile.skins[id]] || null; }
 
   applyOperator() {
     const look = operatorColors(this.profile.operator);
@@ -270,6 +279,8 @@ class Game {
         if (k === 'Digit3') this.switchWeapon('melee');
         if (k === 'KeyQ') this.switchWeapon(this.lastSlot && this.lastSlot !== this.slot ? this.lastSlot : (this.slot === 'primary' ? 'secondary' : 'primary'));
         if (k === 'KeyF') this.startInspect();
+        if (k === 'KeyE') this.powers.cast('event-horizon');
+        if (k === 'KeyX') this.powers.cast('null-sovereign');
         if (k === 'Escape' && !this.locked) this.pause();
       } else if (this.state === 'menu' && k === 'Enter' && e.target.tagName !== 'BUTTON') {
         const id = this.menu.tab === 'story' ? this.menu.missionId : null;
@@ -317,6 +328,7 @@ class Game {
   }
 
   teardownRun() {
+    if (this.powers) this.powers.detach();
     if (this.mode) { this.mode.dispose(); this.mode = null; }
     for (const s of this.dynSolids) { const i = this.world.solids.indexOf(s); if (i >= 0) this.world.solids.splice(i, 1); }
     this.dynSolids.length = 0;
@@ -342,6 +354,7 @@ class Game {
     if (!this.world || this.world.map !== map || this.world.quality !== this.profile.settings.quality) { this.buildMap(map); this.renderer.compile(this.scene, this.camera); }
     this.renderer.toneMappingExposure = this.world.exposure;
     this.pipeline.setGrade(this.world.theme.grade);
+    this.powers.reset();
     const p = this.player;
     p.pos.set(0, 0, 0); p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = 0.04; p.grounded = true; p.crouch = 0;
     this.recoil.pitch = this.recoil.yaw = 0;
@@ -356,6 +369,7 @@ class Game {
     this.slot = 'primary';
     this.weapon = this.loadout.primary;
     this.weapon.equipT = 0;
+    for (const slot of ['primary', 'secondary']) { const id = this.loadout[slot].def.id; this.viewmodel.setSkin(id, this.skinOf(id)); }
     this.viewmodel.equip(this.weapon.def);
     this.mode = createMode(this.session.mode, this);
     this.timed = MODES[this.session.mode].timed;
@@ -402,6 +416,7 @@ class Game {
   endRun() {
     const s = this.stats;
     this.state = 'results';
+    this.powers.detach();
     if (document.pointerLockElement) document.exitPointerLock();
     this.hud.show(false);
     this.hud.setScope(false);
@@ -496,9 +511,9 @@ class Game {
     const { h, ref } = best;
     if (ref) {
       const part = h.object.userData.part || 'body';
-      const dmg = Math.round(a.dmg * (part === 'head' ? d.head : 1));
+      const dmg = Math.round(a.dmg * (part === 'head' ? d.head : 1) * this.powers.damageMult);
       const res = this.mode.onHit(ref, part, dmg, h.point.clone()) || {};
-      if (res.consumed !== false || res.noScore) { this.stats.hits++; if (part === 'head') this.stats.headshots++; }
+      if (res.consumed !== false || res.noScore) { this.stats.hits++; if (part === 'head') this.stats.headshots++; this.powers.onHits(1); }
       this.audio.stab();
       this.fx.sparks(h.point, best.dir.clone().negate(), 5, 0xff5040);
     } else {
@@ -588,6 +603,7 @@ class Game {
         if (ref) {
           const part = h.object.userData.part || 'body';
           let dmg = d.dmg * (part === 'head' ? d.head : 1);
+          dmg *= this.powers.damageMult;
           if (d.pellets > 1) dmg *= clamp(1.25 - h.distance / 25, 0.3, 1);
           else if (d.id === 'smg') dmg *= clamp(1.2 - h.distance / 40, 0.6, 1);
           const res = this.mode.onHit(ref, part, Math.round(dmg), h.point.clone()) || {};
@@ -604,7 +620,7 @@ class Game {
       if (i < 3 || Math.random() < 0.4) this.fx.tracer(muzzleWorld, end);
     }
     this.stats.shots++;
-    if (anyHit) { this.stats.hits++; if (anyHead) this.stats.headshots++; }
+    if (anyHit) { this.stats.hits++; if (anyHead) this.stats.headshots++; this.powers.onHits(1); }
     else this.mode.onMiss();
 
     // recoil
@@ -819,7 +835,7 @@ class Game {
     const playing = this.state === 'playing';
     this.updateWeapon(dt, playing && (!this.sprinting || d.melee));
     if (playing) {
-      this.mode.update(dt);
+      this.mode.update(dt * this.powers.timeScale);
       this.elapsed += dt;
       if (this.timed) {
         const before = this.timeLeft;
@@ -830,6 +846,7 @@ class Game {
     } else if (this.session.mode === 'free') {
       this.mode.update(dt);
     }
+    this.powers.update(dt);
     this.fx.update(dt);
     this.world.update(dt, this.camera.position, this.clock);
 
@@ -848,6 +865,7 @@ class Game {
     this.hud.setGap(clamp(Math.tan(spread) / Math.tan(vfov / 2) * (this.h / 2), 3, 90));
     const S = this.stats;
     this.hud.setStats({ time: this.timeLeft, score: S.score, acc: S.shots ? S.hits / S.shots * 100 : 0, info: this.mode.hud(), timed: this.timed });
+    this.hud.setPowers(this.powers.status());
     this.hud.setWeapon(d, w.ammo, w.reloading, d.shellReload ? w.ammo / d.mag : w.reloadT, { primary: this.loadout.primary.def.name, secondary: this.loadout.secondary.def.name, melee: this.loadout.melee.def.name }, this.slot);
   }
 

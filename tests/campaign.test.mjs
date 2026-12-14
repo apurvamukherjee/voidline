@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PARTS } from '../js/content/index.js';
-import { MISSIONS, REGIONS, CODEX, CHARACTERS, missionState, regionState, nextMission, evaluate, applyResult, rank } from '../js/campaign.js';
+import { MISSIONS, REGIONS, CODEX, CHARACTERS, missionState, regionState, nextMission, evaluate, applyResult, rank, reconcileUnlocks, unlockLabel, unlockSource } from '../js/campaign.js';
 import { loadProfile, DEFAULTS } from '../js/storage.js';
+import { POWERS, SKINS, STORY_WEAPONS, weaponLocked, skinPurchase, buySkin, enforceLocks, powerUnlocked } from '../js/armory.js';
 
 // ids declared as top-level keys of an object literal in a module that needs three.js to import
 function keysOf(file, decl) {
@@ -32,6 +33,9 @@ test('story data points only at things that exist', () => {
       for (const [who] of [...m.briefing, ...m.debrief]) assert.ok(CHARACTERS[who], `${m.id} speaker ${who}`);
       for (const u of m.rewards?.unlocks || []) {
         if (u.startsWith('codex:')) assert.ok(CODEX[u.slice(6)], `${m.id} codex ${u}`);
+        else if (u.startsWith('power:')) assert.ok(POWERS[u.slice(6)], `${m.id} power ${u}`);
+        else if (u.startsWith('weapon:')) assert.ok(STORY_WEAPONS[u.slice(7)], `${m.id} weapon ${u}`);
+        else if (u.startsWith('skin:')) assert.ok(SKINS[u.slice(5)]?.story, `${m.id} story skin ${u}`);
         else assert.match(u, /^accent:#[0-9a-f]{6}$/i, `${m.id} unlock ${u}`);
       }
     }
@@ -118,4 +122,57 @@ test('a broken or hostile save cannot pollute objects', () => {
     assert.equal({}.polluted, undefined);
     assert.equal(p.settings.polluted, undefined);
   }
+});
+
+const WEAPON_IDS = keysOf('weapons.js', 'export const WEAPONS = {');
+
+test('every power, story weapon and story finish is earned somewhere in the story', () => {
+  for (const id of Object.keys(POWERS)) assert.ok(unlockSource(`power:${id}`), `power ${id}`);
+  for (const id of Object.keys(STORY_WEAPONS)) {
+    assert.ok(WEAPON_IDS.includes(id), `weapon ${id} is defined`);
+    assert.ok(unlockSource(`weapon:${id}`), `weapon ${id}`);
+  }
+  for (const s of Object.values(SKINS)) {
+    if (s.story) assert.ok(unlockSource(`skin:${s.id}`), `skin ${s.id}`);
+    else assert.ok(s.price > 0, `skin ${s.id} price`);
+    for (const slot of ['furniture', 'polymer', 'metal']) assert.match(s.finish[slot].color, /^#[0-9a-f]{6}$/i, `${s.id} ${slot}`);
+  }
+  assert.equal(unlockLabel('power:event-horizon'), 'Power: Event Horizon (E)');
+  assert.equal(unlockLabel('weapon:dmr'), 'Weapon: VL-3 Marrow');
+});
+
+test('a save cleared before a reward existed gets it on load', () => {
+  const C = fresh();
+  clearAll(C, 'p1-07');
+  assert.equal(powerUnlocked(C, 'event-horizon'), false);
+  const added = reconcileUnlocks(C);
+  assert.ok(added.includes('power:event-horizon') && added.includes('power:null-sovereign') && added.includes('weapon:dmr'));
+  assert.ok(!added.includes('skin:voidglass'), 'finale not cleared yet');
+  assert.deepEqual(reconcileUnlocks(C), [], 'running it again adds nothing');
+  assert.equal(new Set(C.unlocks).size, C.unlocks.length);
+});
+
+test('finishes cost marks, story finishes are never sold, and locks hold on load', () => {
+  const C = fresh();
+  C.marks = 150;
+  assert.equal(skinPurchase(C, 'tidewater'), 'short');
+  assert.equal(skinPurchase(C, 'voidglass'), 'story');
+  assert.equal(buySkin(C, 'voidglass'), false);
+  assert.equal(buySkin(C, 'graphite'), true);
+  assert.equal(C.marks, 30);
+  assert.equal(skinPurchase(C, 'graphite'), 'owned');
+  assert.equal(buySkin(C, 'graphite'), false, 'no double charge');
+
+  const p = structuredClone(DEFAULTS);
+  p.campaign = C;
+  p.loadout.primary = 'dmr';
+  p.skins = { ar: 'graphite', smg: 'voidglass', pistol: 'nope' };
+  enforceLocks(p, DEFAULTS);
+  assert.equal(p.loadout.primary, 'ar', 'story gun still locked');
+  assert.deepEqual(p.skins, { ar: 'graphite' });
+  assert.equal(weaponLocked(C, 'ar'), false);
+  C.unlocks.push('weapon:dmr');
+  p.loadout.primary = 'dmr';
+  enforceLocks(p, DEFAULTS);
+  assert.equal(p.loadout.primary, 'dmr');
 });

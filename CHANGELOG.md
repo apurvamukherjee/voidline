@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - A colour grade shader (lift, tint, contrast, saturation, vignette) with a look tuned for each map, on Medium and High.
 - Story mode, **Part 1: The Crossing**. A Story tab with a world map of five regions, eight missions with briefings, debriefs and three objectives each, stars, XP and rank, marks, character files and unlockable operator accent colours. Story data lives in `js/content/`, one file per part.
 - Tests for the story data, campaign rules and save migration, run in CI with `node --test`.
+- Powers, unlocked in the story. **Event Horizon** (`E`) throws a singularity that collapses on every target in its pull, with a screen-space gravitational lensing shader on Medium and High. **Null Sovereign** (`X`) charges from hits and opens a void field for 6 s that slows everything outside it and adds 30% damage, with a lattice dome shader and a violet colour drain in the grade.
+- The **VL-3 Marrow** marksman rifle, a story unlock.
+- Weapon finishes bought with marks in the Loadout tab, plus the Voidglass finish for finishing Part 1.
+- Saves made before a reward existed receive it for missions already cleared.
 
 ### Changed
 - The game is now **VOIDLINE**. The training modes stay under a Training tab.

@@ -111,6 +111,10 @@ Requirements: a desktop browser with WebGL 2, a mouse and a keyboard. On touch d
 - **Missions:** eight, each a training mode with its own difficulty, length and three objectives. The first objective clears the mission, and every objective met is a star.
 - **Briefings and debriefs:** short scenes with the cast before and after each mission.
 - **Progress:** XP and rank, marks for clears and new stars, character files that open as you go, and new operator accent colours.
+- **Powers** (story unlocks, usable in every mode):
+  - **Event Horizon** (`E`, mission 4): throws a singularity to where you aim. It bends the light around it, then collapses and hits every target inside its pull. 14 s cooldown.
+  - **Null Sovereign** (`X`, mission 6): charged by landing hits. A void field opens around you for 6 s; everything outside moves at 40% speed and your hits deal 30% more damage.
+- **Armory:** the **VL-3 Marrow** marksman rifle unlocks at mission 5. Marks buy weapon finishes (Graphite, Tidewater, Ember Line, Glasswork) in the Loadout tab, and the finale awards the Voidglass finish.
 - Story data lives in `js/content/`, one file per part, so a new part is a new data file.
 
 ### Screens
@@ -127,6 +131,7 @@ Requirements: a desktop browser with WebGL 2, a mouse and a keyboard. On touch d
 | 1 | **K-7 Hornet** | SMG | 900 RPM, suppressed, holo sight, damage falloff |
 | 1 | **LR-50 Longbow** | Bolt-action sniper | 4.5× scope overlay, one-shot headshots, bolt-cycle animation |
 | 1 | **SG-12 Breaker** | Pump shotgun | 9 pellets, shell-by-shell reload you can interrupt, pump animation |
+| 1 | **VL-3 Marrow** | Marksman rifle | Story unlock (mission 5). Semi-auto, 2.5× optic, 58 damage |
 | 2 | **P-9 Viper** | Pistol | Fast draw, slide-kick animation |
 
 Each gun has its own damage, headshot multiplier, fire rate, magazine, reload time, spread and bloom, recoil, ADS zoom and time, equip time and move speed. You see first-person arms (in your operator's colours) with sway, bob, recoil kick, reload and equip animations, muzzle flash, tracers, bullet holes and sparks. Vertical recoil climbs while you spray, and pulling the mouse down cancels it.
@@ -176,6 +181,8 @@ Timed modes offer **Easy / Normal / Hard** (target size, speed and lifetime) and
 | `1` `2` `3` | Primary / secondary / knife |
 | `Q`, mouse wheel | Last weapon, cycle weapons |
 | `F` | Inspect: loops until pressed again |
+| `E` | Event Horizon (once unlocked) |
+| `X` | Null Sovereign (once unlocked and charged) |
 | `Esc` | Pause |
 
 ---
@@ -198,8 +205,10 @@ js/ui.js          menu tabs, story map and briefings, loadout, operator, setting
 js/audio.js       synthesized WebAudio sound effects
 js/storage.js     saved profile v2 (settings, loadout, bests, history, campaign), migration and validation
 js/campaign.js    story rules: mission unlocks, objectives, stars, rewards, rank
+js/armory.js      powers, weapon finishes and story weapons: data and unlock rules
+js/powers.js      Event Horizon and Null Sovereign in a run: state, meshes and shaders
 js/content/       story data, one file per part (part1.js: The Crossing)
-js/render.js      render pipeline: quality tiers, HDR post-processing, sky lighting
+js/render.js      render pipeline: quality tiers, HDR post-processing, sky lighting, lensing and void grade
 vendor/           three.js r160 and its post-processing addons (MIT)
 docs/media/       trailer (MP4 + subtitles + GIF), screenshots, README banner
 assets/           logo (SVG), icons, link-preview image

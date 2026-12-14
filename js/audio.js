@@ -147,6 +147,26 @@ export class AudioSys {
     else this._tone({ type: 'triangle', from: 900, to: 1400, peak: 0.06, decay: 0.06 });
   }
 
+  // throw, pull and collapse for Event Horizon; void for Null Sovereign
+  power(kind) {
+    if (!this.ready) return;
+    if (kind === 'throw') {
+      this._tone({ type: 'sine', from: 320, to: 90, peak: 0.22, attack: 0.01, decay: 0.3 });
+      this._noise({ type: 'bandpass', freq: 700, q: 2, peak: 0.12, attack: 0.02, decay: 0.25 });
+    } else if (kind === 'pull') {
+      this._tone({ type: 'sawtooth', from: 55, to: 38, peak: 0.12, attack: 0.25, decay: 1.3 });
+      this._noise({ type: 'lowpass', freq: 380, peak: 0.18, attack: 0.4, decay: 1.1, rate: 0.5 });
+    } else if (kind === 'collapse') {
+      this._tone({ type: 'sine', from: 140, to: 30, peak: 0.5, decay: 0.55 });
+      this._noise({ type: 'lowpass', freq: 1400, peak: 0.35, decay: 0.4 });
+      this._tone({ type: 'triangle', from: 1800, to: 2400, peak: 0.05, decay: 0.3, delay: 0.05 });
+    } else if (kind === 'void') {
+      this._tone({ type: 'sine', from: 90, to: 45, peak: 0.35, attack: 0.05, decay: 1.2 });
+      this._tone({ type: 'triangle', from: 660, to: 330, peak: 0.08, attack: 0.02, decay: 0.9 });
+      this._noise({ type: 'bandpass', freq: 500, q: 0.8, peak: 0.15, attack: 0.1, decay: 0.9, rate: 0.6 });
+    }
+  }
+
   swoosh(heavy = false) {
     if (!this.ready) return;
     const ctx = this.ctx, t = ctx.currentTime;

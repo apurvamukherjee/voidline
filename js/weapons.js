@@ -52,11 +52,20 @@ export const WEAPONS = {
     sound: { crack: 2600, body: 2100, thump: 180, tail: 0.18, gain: 0.5 },
     hip: [0.17, -0.17, -0.42], ads: 0.38, kick: 0.04,
   },
+  dmr: {
+    id: 'dmr', name: 'VL-3 Marrow', cls: 'Marksman Rifle', slot: 'primary',
+    desc: 'Warden marksman rifle taken in the Block Nine breakout. Hard-hitting semi-auto, 2.5x optic, two-shot bodies.',
+    auto: false, dmg: 58, head: 2.2, pellets: 1, rpm: 260, mag: 12, reload: 2.5,
+    spread: { hip: 0.04, ads: 0.0008, move: 0.05, air: 0.12, bloom: 0.004, bloomMax: 0.012 },
+    recoil: { v: 1.9, h: 0.45, recover: 8 }, zoom: 2.5, adsTime: 0.25, equip: 0.5, speed: 0.92,
+    sound: { crack: 1700, body: 1450, thump: 120, tail: 0.38, gain: 0.7 },
+    hip: [0.2, -0.21, -0.6], ads: 0.32, kick: 0.055,
+  },
 };
 
 Object.assign(WEAPONS, KNIVES);
 
-export const PRIMARIES = ['ar', 'smg', 'sniper', 'shotgun'];
+export const PRIMARIES = ['ar', 'smg', 'sniper', 'shotgun', 'dmr'];
 export { MELEES };
 export const SECONDARIES = ['pistol'];
 
@@ -84,6 +93,7 @@ export const MATS = {
   olive: new THREE.MeshStandardMaterial({ color: 0x4f5a3c, metalness: 0.15, roughness: 0.7 }),
   slate: new THREE.MeshStandardMaterial({ color: 0x3c4552, metalness: 0.4, roughness: 0.5 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x5a3a22, metalness: 0.0, roughness: 0.6 }),
+  bone: new THREE.MeshStandardMaterial({ color: 0xb9ad94, metalness: 0.1, roughness: 0.55 }),
   dot: new THREE.MeshBasicMaterial({ color: 0xff2030 }),
   sightGlow: new THREE.MeshBasicMaterial({ color: 0x40ff80 }),
   lens: new THREE.MeshStandardMaterial({ color: 0x0a2a3a, metalness: 1, roughness: 0.05, transparent: true, opacity: 0.25, side: THREE.DoubleSide }),
@@ -108,8 +118,8 @@ function rail(parent, y, z0, z1) {
 
 // Each builder returns a group pointing down -Z with sight line at (0, sightY)
 const BUILDERS = {
-  ar(g) {
-    box(0.064, 0.085, 0.4, MATS.tan, 0, 0, -0.12, g);           // receiver
+  ar(g, furniture = MATS.tan) {
+    box(0.064, 0.085, 0.4, furniture, 0, 0, -0.12, g);           // receiver
     rail(g, 0.05, -0.32, 0.06);
     box(0.072, 0.072, 0.27, MATS.polymer, 0, -0.004, -0.45, g);  // handguard
     for (let i = 0; i < 4; i++) box(0.074, 0.012, 0.03, MATS.metal, 0, 0.018, -0.36 - i * 0.06, g);
@@ -127,6 +137,15 @@ const BUILDERS = {
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.022, 20), MATS.lens); lens.position.set(0, 0.088, -0.13); g.add(lens);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0016, 10), MATS.dot); dot.position.set(0, 0.088, -0.128); g.add(dot);
     return { sightY: 0.088, muzzle: [0, 0.004, -0.85], mag, gripR: [0, -0.09, 0.04], gripL: [0, -0.04, -0.44] };
+  },
+  // the Vanguard's receiver with a bone-coloured body, a longer barrel and a muzzle brake
+  dmr(g) {
+    const info = BUILDERS.ar(g, MATS.bone);
+    tube(0.011, 0.2, MATS.metal, 0, 0.004, -0.92, g);
+    tube(0.021, 0.08, MATS.steel, 0, 0.004, -1.04, g);
+    for (let i = 0; i < 3; i++) box(0.046, 0.006, 0.012, MATS.metal, 0, 0.004, -1.02 + i * 0.022, g);
+    box(0.012, 0.05, 0.012, MATS.metal, 0, 0.035, -0.92, g);      // front post
+    return { ...info, muzzle: [0, 0.004, -1.09] };
   },
   smg(g) {
     box(0.056, 0.08, 0.3, MATS.olive, 0, 0, -0.07, g);
@@ -312,6 +331,33 @@ function buildArms(info) {
   return arms;
 }
 
+// Weapon finishes swap a gun's shared materials for tinted ones, by the role each material plays.
+const SKIN_SLOTS = new Map([
+  [MATS.tan, 'furniture'], [MATS.olive, 'furniture'], [MATS.slate, 'furniture'], [MATS.wood, 'furniture'], [MATS.bone, 'furniture'],
+  [MATS.polymer, 'polymer'], [MATS.metal, 'metal'], [MATS.steel, 'metal'],
+]);
+const skinMats = new Map();
+function skinMaterial(skin, slot) {
+  const key = `${skin.id}:${slot}`;
+  if (!skinMats.has(key)) {
+    const f = skin.finish[slot];
+    const m = new THREE.MeshStandardMaterial({ color: f.color, metalness: f.metalness ?? 0.2, roughness: f.roughness ?? 0.5 });
+    if (f.emissive) { m.emissive.set(f.emissive); m.emissiveIntensity = f.emissiveIntensity ?? 0.3; }
+    skinMats.set(key, m);
+  }
+  return skinMats.get(key);
+}
+
+// `skin` is an entry of SKINS, or null for the factory finish. Arms and sights keep their materials.
+export function applySkin(group, skin) {
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!o.userData.baseMat) o.userData.baseMat = o.material;
+    const slot = SKIN_SLOTS.get(o.userData.baseMat);
+    o.material = skin && slot && skin.finish[slot] ? skinMaterial(skin, slot) : o.userData.baseMat;
+  });
+}
+
 export function setOperatorColors(colors) {
   MATS.sleeve.color.set(colors.suit);
   MATS.glove.color.set(colors.glove);
@@ -372,6 +418,10 @@ export class Viewmodel {
     this.root.add(info.holder);
     this.models[id] = info;
     return info;
+  }
+
+  setSkin(id, skin) {
+    applySkin(this.prepare(id).group, skin);
   }
 
   equip(def) {

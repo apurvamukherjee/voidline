@@ -20,6 +20,7 @@ export const DEFAULTS = {
     quality: 'high',
   },
   loadout: { primary: 'ar', secondary: 'pistol', melee: 'butterfly' },
+  skins: {},          // weapon id -> finish id, for finishes the player owns
   operator: { preset: 'specter', name: 'Recruit', accent: null, armor: null },
   session: { mode: 'gridshot', difficulty: 'normal', duration: 60, map: 'range' },
   best: {},
@@ -64,9 +65,10 @@ export function sanitizeProfile(p, reg) {
   p.settings.quality = pick(p.settings.quality, v => reg.qualities.includes(v), D.settings.quality);
   if (!isObj(p.best)) p.best = {};
   if (!Array.isArray(p.history)) p.history = [];
+  if (!isObj(p.skins)) p.skins = {};
   const C = p.campaign;
   if (!isObj(C.missions)) C.missions = {};
-  if (!Array.isArray(C.unlocks)) C.unlocks = [];
+  C.unlocks = Array.isArray(C.unlocks) ? C.unlocks.filter(u => typeof u === 'string') : [];
   for (const k of ['xp', 'marks']) C[k] = Number.isFinite(C[k]) && C[k] >= 0 ? Math.floor(C[k]) : 0;
   p.version = VERSION;
   return p;

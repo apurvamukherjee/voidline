@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
 const _v = new THREE.Vector3();
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 export class Hud {
   constructor() {
@@ -84,6 +85,25 @@ export class Hud {
   }
 
   clearFeed() { this.feedEl.innerHTML = ''; for (const d of this.dmgActive) d.el.remove(); this.dmgActive.length = 0; }
+
+  // list: Powers.status(); rebuilt only when the set of powers changes, then updated in place
+  setPowers(list) {
+    const el = $('powers');
+    const sig = list.map(p => p.id).join(',');
+    if (el.dataset.sig !== sig) {
+      el.dataset.sig = sig;
+      el.innerHTML = list.map(p => `<div class="power" data-id="${p.id}"><kbd>${p.key}</kbd><div class="pw-body"><div class="pw-name">${p.name}</div><div class="pw-bar"><i></i></div></div><span class="pw-state"></span></div>`).join('');
+      el.classList.toggle('hidden', !list.length);
+    }
+    list.forEach((p, i) => {
+      const row = el.children[i];
+      row.classList.toggle('ready', p.ready);
+      row.classList.toggle('active', p.active);
+      row.querySelector('i').style.width = `${Math.round(clamp01(p.k) * 100)}%`;
+      const st = row.querySelector('.pw-state');
+      if (st.textContent !== p.label) st.textContent = p.label;
+    });
+  }
 
   setStats({ time, score, acc, info, timed }) {
     $('hud-time').textContent = timed ? fmtTime(time) : '∞';

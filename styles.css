@@ -379,3 +379,40 @@ input[type=color] { width: 56px; height: 30px; border: 1px solid var(--line-2); 
 .codex-file { padding: 8px 12px; border-left: 3px solid var(--accent); background: rgba(255,255,255,.03); }
 .codex-file b { font-family: var(--display); letter-spacing: .08em; text-transform: uppercase; font-size: 14px; }
 .codex-file p { color: var(--muted); font-size: 14px; line-height: 1.35; margin-top: 2px; }
+
+/* ---------- powers, finishes, story weapons ---------- */
+.weapon-card.locked { opacity: .45; }
+.weapon-card.locked .wc-cls::after { content: ' · Story'; color: var(--gold); }
+.finishes-head { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; }
+.finishes-head small { color: var(--gold); font-family: var(--display); letter-spacing: .08em; }
+.finishes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.finish { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 7px 9px; background: rgba(255,255,255,.03); border: 1px solid var(--line); color: var(--text); font: inherit; cursor: pointer; }
+.finish i { grid-row: span 2; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, var(--f1) 50%, var(--f2) 50%); border: 1px solid var(--line-2); }
+.finish i.factory { background: linear-gradient(135deg, #9c8462 50%, #41454d 50%); }
+.finish b { font-family: var(--display); font-size: 13px; letter-spacing: .04em; }
+.finish small { font-size: 11px; color: var(--muted); letter-spacing: .06em; }
+.finish.active { border-color: var(--accent); }
+.finish.active small { color: var(--accent); }
+.finish.locked { opacity: .45; cursor: default; }
+.finish:not(.locked):hover { border-color: var(--line-2); }
+.power-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.power-card { padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid #8a5cff; }
+.power-card.locked { opacity: .55; border-left-color: var(--line-2); }
+.pc-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pc-head b { font-family: var(--display); font-size: 15px; letter-spacing: .05em; text-transform: uppercase; }
+.pc-head small { color: var(--muted); font-size: 12px; margin-left: auto; }
+.power-card p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.powers { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.power { display: flex; align-items: center; gap: 9px; min-width: 210px; padding: 5px 10px 5px 6px; background: rgba(5,7,10,.72); border-left: 3px solid rgba(138,92,255,.45); }
+.power kbd { min-width: 22px; text-align: center; }
+.pw-body { flex: 1; }
+.pw-name { font-family: var(--display); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #c9c0e6; }
+.pw-bar { height: 3px; margin-top: 4px; background: rgba(255,255,255,.1); }
+.pw-bar i { display: block; height: 100%; width: 0; background: #8a5cff; }
+.pw-state { font-family: var(--display); font-size: 12px; color: var(--muted); min-width: 40px; text-align: right; }
+.power.ready { border-left-color: #b48cff; }
+.power.ready .pw-state { color: #d6c2ff; }
+.power.ready .pw-bar i { background: #b48cff; box-shadow: 0 0 8px #8a5cff; }
+.power.active { border-left-color: #fff; }
+.power.active .pw-bar i { background: #e9ddff; }
+@media (max-width: 900px) { .finishes, .power-grid { grid-template-columns: 1fr 1fr; } }

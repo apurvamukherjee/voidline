@@ -6,7 +6,8 @@ import { THEMES, MAP_IDS } from './maps.js';
 import { DEFAULTS } from './storage.js';
 import { fmtTime } from './hud.js';
 import { PARTS } from './content/index.js';
-import { MISSIONS, REGIONS, CODEX, CHARACTERS, missionsIn, missionState, regionState, nextMission, objectiveLabel, rank, unlockedAccents, unlockLabel, partProgress } from './campaign.js';
+import { MISSIONS, REGIONS, CODEX, CHARACTERS, missionsIn, missionState, regionState, nextMission, objectiveLabel, rank, unlockedAccents, unlockLabel, partProgress, unlockSource } from './campaign.js';
+import { POWERS, SKINS, SKIN_IDS, weaponLocked, skinOwned, skinPurchase, buySkin, powerUnlocked } from './armory.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -34,6 +35,7 @@ const ICONS = {
   smg: '<svg viewBox="0 0 120 40"><path d="M14 14h50v-3h10v3h34v6H74v4H58l-4 12h-9l2-12H34v8h-6v-8H14z"/></svg>',
   sniper: '<svg viewBox="0 0 120 40"><path d="M2 20h40l3-3h22v-6h18v6h4v3h29v3H90v3H66l-6 4H48l-3 7h-8l2-7H20l-6 4H2z"/></svg>',
   shotgun: '<svg viewBox="0 0 120 40"><path d="M4 18h52v-2h56v4H90v5H66l-8 3H44l-4 9h-9l2-9H20l-8 4H4z"/></svg>',
+  dmr: '<svg viewBox="0 0 120 40"><path d="M2 18h4v-3h8v3h50l4-4h20v4h26v5H96v3H72l-6 4H52l-4 9h-9l3-9H28l-4 5H10l2-7H2z"/></svg>',
   pistol: '<svg viewBox="0 0 120 40"><path d="M30 10h56v9H66l-4 4H52l-6 15h-11l5-15h-6z"/></svg>',
   butterfly: '<svg viewBox="0 0 120 40"><path d="M8 18h50v5H8zM8 25h50v3H8zM58 17l4-2 44 2-6 6H58z"/></svg>',
   karambit: '<svg viewBox="0 0 120 40"><circle cx="16" cy="20" r="7" fill="none" stroke="currentColor" stroke-width="3"/><path d="M23 16h34l4 2c18 0 32 6 40 18-14-8-26-10-40-8l-4 2H23z"/></svg>',
@@ -67,7 +69,7 @@ export class Menu {
 
   show(v) {
     $('menu').classList.toggle('hidden', !v);
-    if (v) { this.refreshPlay(); this.buildCareer(); this.buildAccents(); this.refreshOperator(); this.refreshStory(); this.setTab(this.tab); }
+    if (v) { this.refreshLoadout(); this.buildCareer(); this.buildAccents(); this.refreshOperator(); this.refreshStory(); this.setTab(this.tab); }
   }
 
   save() { this.g.save(); }
@@ -235,6 +237,7 @@ export class Menu {
         c.dataset.id = id;
         c.innerHTML = `<div class="wc-icon">${ICONS[id]}</div><div class="wc-name">${w.name}</div><div class="wc-cls">${w.cls}</div>`;
         c.addEventListener('click', () => {
+          if (weaponLocked(this.p.campaign, id)) { this.detailId = id; this.renderDetail(); this.g.setShowcase(id); return; }
           this.p.loadout[slot] = id; this.detailId = id; this.save();
           this.refreshLoadout();
           this.g.setShowcase(id);
@@ -251,14 +254,46 @@ export class Menu {
     make($('primary-grid'), PRIMARIES, 'primary');
     make($('secondary-grid'), SECONDARIES, 'secondary');
     make($('melee-grid'), MELEES, 'melee');
+    $('weapon-detail').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-skin]'); if (!b || b.disabled) return;
+      this.pickSkin(this.detailId, b.dataset.skin);
+    });
     this.refreshLoadout();
+  }
+
+  // '' is the factory finish; an unowned finish is bought first if the player has the marks
+  pickSkin(weaponId, skinId) {
+    const C = this.p.campaign;
+    if (skinId && !skinOwned(C, skinId) && !buySkin(C, skinId)) return;
+    if (skinId) this.p.skins[weaponId] = skinId; else delete this.p.skins[weaponId];
+    this.save();
+    this.renderDetail();
+    this.g.setShowcase(weaponId);
+  }
+
+  missionName(u) {
+    const m = unlockSource(u);
+    return m ? `mission ${Object.keys(MISSIONS).indexOf(m.id) + 1}, ${m.title}` : 'a later part of the story';
+  }
+
+  renderPowers() {
+    const C = this.p.campaign;
+    $('power-grid').innerHTML = Object.values(POWERS).map((p) => {
+      const open = powerUnlocked(C, p.id);
+      return `<div class="power-card${open ? '' : ' locked'}"><div class="pc-head"><kbd>${p.key}</kbd><b>${p.name}</b><small>${p.kind === 'charge' ? 'Charged by hits' : p.cooldown + 's cooldown'}</small></div>
+        <p>${open ? p.desc : 'Unlocks when you clear ' + esc(this.missionName('power:' + p.id)) + '.'}</p></div>`;
+    }).join('');
   }
 
   refreshLoadout() {
     for (const c of document.querySelectorAll('.weapon-card')) {
       const id = c.dataset.id;
       c.classList.toggle('active', Object.values(this.p.loadout).includes(id));
+      const locked = weaponLocked(this.p.campaign, id);
+      c.classList.toggle('locked', locked);
+      c.title = locked ? `Story reward: clear ${this.missionName('weapon:' + id)}` : '';
     }
+    this.renderPowers();
     this.renderDetail();
     this.refreshPlay();
   }
@@ -268,10 +303,12 @@ export class Menu {
     if (w.melee) return this.renderMeleeDetail(w);
     const bars = weaponRatings(w).map(([k, v]) => `<div class="stat"><span>${k}</span><div class="bar"><i style="width:${Math.round(v * 100)}%"></i></div></div>`).join('');
     const fire = w.auto ? 'Full-auto' : w.bolt ? 'Bolt-action' : w.pump ? 'Pump-action' : 'Semi-auto';
+    const locked = weaponLocked(this.p.campaign, w.id);
+    const tag = locked ? 'STORY REWARD' : this.p.loadout.primary === w.id || this.p.loadout.secondary === w.id ? 'EQUIPPED' : '';
     $('weapon-detail').innerHTML = `
       <div class="wd-head"><div><div class="wd-name">${w.name}</div><div class="wd-cls">${w.cls} · ${fire}</div></div>
-      <div class="wd-equipped">${this.p.loadout.primary === w.id || this.p.loadout.secondary === w.id ? 'EQUIPPED' : ''}</div></div>
-      <p class="wd-desc">${w.desc}</p>
+      <div class="wd-equipped">${tag}</div></div>
+      <p class="wd-desc">${w.desc}${locked ? ` Unlocks when you clear ${esc(this.missionName('weapon:' + w.id))}.` : ''}</p>
       <div class="stats">${bars}</div>
       <div class="specs">
         <div><small>Damage</small><b>${w.dmg}${w.pellets > 1 ? '×' + w.pellets : ''}</b></div>
@@ -280,7 +317,22 @@ export class Menu {
         <div><small>Magazine</small><b>${w.mag}</b></div>
         <div><small>Reload</small><b>${w.shellReload ? w.reload + 's/shell' : w.reload + 's'}</b></div>
         <div><small>Zoom</small><b>${w.zoom}×</b></div>
-      </div>`;
+      </div>
+      ${locked ? '' : this.finishesHtml(w.id)}`;
+  }
+
+  finishesHtml(weaponId) {
+    const C = this.p.campaign, cur = this.p.skins[weaponId] || '';
+    const btn = (id, name, note, state) => `<button class="finish${id === cur ? ' active' : ''}${state === 'locked' ? ' locked' : ''}" data-skin="${id}"${state === 'locked' ? ' disabled' : ''}>
+      ${id ? `<i style="--f1:${SKINS[id].finish.furniture.color};--f2:${SKINS[id].finish.metal.color}"></i>` : '<i class="factory"></i>'}<b>${name}</b><small>${note}</small></button>`;
+    const rows = [btn('', 'Factory', 'Standard', 'ok')];
+    for (const id of SKIN_IDS) {
+      const s = SKINS[id], st = skinPurchase(C, id);
+      if (st === 'owned') rows.push(btn(id, s.name, id === cur ? 'Equipped' : 'Owned', 'ok'));
+      else if (st === 'story') rows.push(btn(id, s.name, s.story ? 'Story reward' : '', 'locked'));
+      else rows.push(btn(id, s.name, `${s.price} marks`, st === 'ok' ? 'ok' : 'locked'));
+    }
+    return `<div class="finishes-head"><span class="label">Finish</span><small>${C.marks.toLocaleString()} marks</small></div><div class="finishes">${rows.join('')}</div>`;
   }
 
   renderMeleeDetail(w) {

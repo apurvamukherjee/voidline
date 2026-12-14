@@ -1,6 +1,7 @@
 // Campaign rules: which missions are open, how a run is scored against its objectives, and what a
 // clear pays out. Pure functions over the story data and the profile's `campaign` block.
 import { PARTS } from './content/index.js';
+import { POWERS, SKINS, STORY_WEAPONS } from './armory.js';
 
 export const MISSIONS = Object.fromEntries(PARTS.flatMap(p => p.missions.map(m => [m.id, { ...m, part: p.id }])));
 export const REGIONS = Object.fromEntries(PARTS.flatMap(p => p.regions.map(r => [r.id, { ...r, part: p.id }])));
@@ -90,7 +91,26 @@ export function unlockedAccents(campaign) {
 export function unlockLabel(u) {
   if (u.startsWith('accent:')) return 'New operator accent colour';
   if (u.startsWith('codex:')) return `Character file: ${CODEX[u.slice(6)]?.title ?? u.slice(6)}`;
+  if (u.startsWith('power:')) { const p = POWERS[u.slice(6)]; return p ? `Power: ${p.name} (${p.key})` : u; }
+  if (u.startsWith('weapon:')) return `Weapon: ${STORY_WEAPONS[u.slice(7)]?.name ?? u.slice(7)}`;
+  if (u.startsWith('skin:')) return `Weapon finish: ${SKINS[u.slice(5)]?.name ?? u.slice(5)}`;
   return u;
+}
+
+// Grants the unlocks of every mission already cleared, so a save made before a reward was added to
+// the story still gets it. Returns the unlocks it added.
+export function reconcileUnlocks(campaign) {
+  const added = [];
+  for (const m of Object.values(MISSIONS)) {
+    if (!campaign.missions[m.id]?.clears) continue;
+    for (const u of m.rewards?.unlocks || []) if (!campaign.unlocks.includes(u)) { campaign.unlocks.push(u); added.push(u); }
+  }
+  return added;
+}
+
+// The mission whose first clear grants an unlock, for "unlocks in ..." hints.
+export function unlockSource(u) {
+  return Object.values(MISSIONS).find(m => (m.rewards?.unlocks || []).includes(u)) || null;
 }
 
 export function partProgress(campaign, part) {
