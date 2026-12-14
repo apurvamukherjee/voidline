@@ -10,6 +10,16 @@ All notable changes to this project are documented here. The format follows [Kee
 - Normal maps generated from the painted textures on floors, walls and cover.
 - Ground-truth ambient occlusion (GTAO) on High, shading corners, cover bases and contact points in the world but not the viewmodel.
 - A colour grade shader (lift, tint, contrast, saturation, vignette) with a look tuned for each map, on Medium and High.
+- Story mode, **Part 1: The Crossing**. A Story tab with a world map of five regions, eight missions with briefings, debriefs and three objectives each, stars, XP and rank, marks, character files and unlockable operator accent colours. Story data lives in `js/content/`, one file per part.
+- Tests for the story data, campaign rules and save migration, run in CI with `node --test`.
+
+### Changed
+- The game is now **VOIDLINE**. The training modes stay under a Training tab.
+- Saves are stored as profile v2. An AIMFORGE save is carried over on first load.
+
+### Fixed
+- A saved profile that names a mode, map, weapon, operator or quality the game doesn't know no longer crashes the next run; each falls back to its default.
+- A save can no longer set `__proto__` on the profile.
 
 ## [0.1.0] - 2026-11-05
 

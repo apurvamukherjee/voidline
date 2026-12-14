@@ -1,12 +1,12 @@
-# Contributing to AIMFORGE
+# Contributing to VOIDLINE
 
-Thanks for helping. AIMFORGE is a static site: plain ES modules, three.js vendored in `vendor/`, no build step, no dependencies.
+Thanks for helping. VOIDLINE is a static site: plain ES modules, three.js vendored in `vendor/`, no build step, no dependencies.
 
 ## Run it locally
 
 ```bash
-git clone https://github.com/apurvamukherjee/aim-forge
-cd aim-forge
+git clone https://github.com/apurvamukherjee/voidline
+cd voidline
 python3 -m http.server 8000   # or: npx serve
 ```
 
@@ -14,10 +14,11 @@ Open <http://localhost:8000>. It must be served over HTTP; opening `index.html` 
 
 ## Checks
 
-There's no test suite yet. CI runs a syntax check on every module; run it before opening a PR:
+CI runs a syntax check on every module and the tests in `tests/` (story data, campaign rules and save migration). Run both before opening a PR:
 
 ```bash
-for f in js/*.js; do node --check "$f"; done
+for f in js/*.js js/content/*.js; do node --check "$f"; done
+node --test
 ```
 
 Then play through the mode you touched in the browser and watch the console for errors.
@@ -35,7 +36,7 @@ Then play through the mode you touched in the browser and watch the console for 
 3. Describe what changed and how you tested it; include a screenshot or clip for visual changes.
 4. CI must pass.
 
-Not sure where to start? Look for issues labelled [good first issue](https://github.com/apurvamukherjee/aim-forge/labels/good%20first%20issue). Questions go to [Discussions](https://github.com/apurvamukherjee/aim-forge/discussions); bugs go to Issues.
+Not sure where to start? Look for issues labelled [good first issue](https://github.com/apurvamukherjee/voidline/labels/good%20first%20issue). Questions go to [Discussions](https://github.com/apurvamukherjee/voidline/discussions); bugs go to Issues.
 
 ## Response times
 

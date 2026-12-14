@@ -2,16 +2,17 @@ import * as THREE from 'three';
 import { AudioSys } from './audio.js';
 import { loadProfile, saveProfile } from './storage.js';
 import { WEAPONS, Viewmodel, setOperatorColors, buildWeaponModel } from './weapons.js';
-import { buildAvatar, operatorColors, BOT_LOOK } from './avatar.js';
+import { buildAvatar, operatorColors, BOT_LOOK, OPERATORS } from './avatar.js';
 import { KNIFE_LENGTH } from './knives.js';
 import { buildWorld, buildMenuStage, ARENA } from './world.js';
 import { THEMES } from './maps.js';
 import { Effects } from './effects.js';
-import { createMode, MODES, DIFFICULTIES } from './modes.js';
+import { createMode, MODES, DIFFICULTIES, DURATIONS } from './modes.js';
+import { MISSIONS, REGIONS, evaluate, applyResult, missionState } from './campaign.js';
 import { Hud } from './hud.js';
 import { Menu } from './ui.js';
 import { clamp, damp, lerp, rand, nextFrame } from './util.js';
-import { RenderPipeline } from './render.js';
+import { RenderPipeline, QUALITY } from './render.js';
 
 const DEG = Math.PI / 180;
 const EYE = 1.65, EYE_CROUCH = 1.15, RADIUS = 0.35;
@@ -19,7 +20,8 @@ const $ = (id) => document.getElementById(id);
 
 class Game {
   constructor() {
-    this.profile = loadProfile();
+    this.profile = loadProfile({ modes: MODES, difficulties: DIFFICULTIES, durations: DURATIONS, maps: THEMES, weapons: WEAPONS, operators: OPERATORS, qualities: Object.keys(QUALITY) });
+    this.mission = null;
     this.audio = new AudioSys();
     this.audio.setVolume(this.profile.settings.volume);
     this.state = 'loading';
@@ -270,7 +272,9 @@ class Game {
         if (k === 'KeyF') this.startInspect();
         if (k === 'Escape' && !this.locked) this.pause();
       } else if (this.state === 'menu' && k === 'Enter' && e.target.tagName !== 'BUTTON') {
-        this.startRun();
+        const id = this.menu.tab === 'story' ? this.menu.missionId : null;
+        if (!id) this.startRun();
+        else if (missionState(this.profile.campaign, id) !== 'locked') this.startMission(id);
       } else if (this.state === 'paused' && k === 'Escape') {
         this.resume();
       } else if (this.state === 'paused' && k === 'KeyR') {
@@ -300,6 +304,7 @@ class Game {
   // ------------------------------------------------------------------ flow
   toMenu() {
     this.state = 'menu';
+    if (this.mission) { this.menu.focusStory(); this.mission = null; }
     this.teardownRun();
     this.renderer.toneMappingExposure = 1.05;
     this.pipeline.setGrade();
@@ -321,10 +326,18 @@ class Game {
 
   addSolid(mesh) { this.world.solids.push(mesh); this.dynSolids.push(mesh); }
 
+  startMission(id) {
+    if (!MISSIONS[id]) return;
+    this.mission = MISSIONS[id];
+    this.startRun();
+  }
+
+  // a story mission keeps running on retry until the player goes back to the menu
   startRun() {
     this.audio.unlock();
     this.teardownRun();
-    this.session = { ...this.profile.session };
+    const m = this.mission;
+    this.session = m ? { mode: m.mode, difficulty: m.difficulty, duration: m.duration, map: REGIONS[m.region].map } : { ...this.profile.session };
     const map = this.session.map || 'range';
     if (!this.world || this.world.map !== map || this.world.quality !== this.profile.settings.quality) { this.buildMap(map); this.renderer.compile(this.scene, this.camera); }
     this.renderer.toneMappingExposure = this.world.exposure;
@@ -356,7 +369,7 @@ class Game {
     $('pause').classList.add('hidden');
     this.hud.show(true);
     this.hud.applyCrosshair(this.profile.settings);
-    $('hud-mode').textContent = `${MODES[this.session.mode].name} · ${THEMES[map].name}`;
+    $('hud-mode').textContent = m ? `${m.title} · ${REGIONS[m.region].name}` : `${MODES[this.session.mode].name} · ${THEMES[map].name}`;
     $('free-hint').classList.toggle('hidden', this.timed);
     this.updateFov(0);
     if (!this.locked) this.requestLock();
@@ -395,21 +408,28 @@ class Game {
     const acc = s.shots ? (s.hits / s.shots) * 100 : 0;
     const key = `${this.session.mode}:${this.session.difficulty}:${this.session.duration}`;
     const timed = this.timed;
-    const prevBest = this.profile.best[key]?.score ?? 0;
-    const isBest = timed && s.score > prevBest;
-    if (timed) {
+    const m = this.mission;
+    const prevBest = m ? 0 : this.profile.best[key]?.score ?? 0;
+    const isBest = !m && timed && s.score > prevBest;
+    if (timed && !m) {
       if (isBest) this.profile.best[key] = { score: s.score, acc: +acc.toFixed(1), date: Date.now(), weapon: this.loadout.primary.def.id };
       this.profile.history.unshift({ mode: this.session.mode, diff: this.session.difficulty, dur: this.session.duration, map: this.world.map, score: s.score, acc: +acc.toFixed(1), date: Date.now() });
       this.profile.history = this.profile.history.slice(0, 15);
     }
     const T = this.profile.totals;
     T.shots += s.shots; T.hits += s.hits; T.runs += 1; T.seconds += Math.round(this.elapsed); T.kills += s.kills; T.headshots += s.headshots;
+    let mission = null;
+    if (m) {
+      const metrics = { score: s.score, hits: s.hits, acc, kills: s.kills, headKills: s.headKills, streak: s.bestStreak, onTarget: this.mode.pct ? this.mode.pct() : 0 };
+      const result = evaluate(m, metrics);
+      mission = { def: m, result, reward: applyResult(this.profile.campaign, m, result, s.score) };
+    }
     saveProfile(this.profile);
     this.menu.showResults({
       mode: MODES[this.session.mode], diff: DIFFICULTIES[this.session.difficulty], timed, map: this.world.theme.name,
       score: s.score, acc, shots: s.shots, hits: s.hits, headshots: s.headshots, bestStreak: s.bestStreak,
       extra: this.mode.extra(), isBest, prevBest, time: this.elapsed,
-      hps: this.elapsed ? s.hits / this.elapsed : 0,
+      hps: this.elapsed ? s.hits / this.elapsed : 0, mission,
     });
     this.audio.beep(true);
   }
@@ -874,7 +894,7 @@ class Game {
 }
 
 const game = new Game();
-window.__aimforge = game;
+window.__voidline = game;
 if (new URLSearchParams(location.search).has('debug')) game.debug = true;
 game.load().catch((e) => {
   console.error(e);

@@ -126,7 +126,7 @@ export function buildWorld(scene, { accent = '#ff3b3b', quality = 'high', map = 
   const glowCol = trimDef && trimDef.emissive ? '#' + new THREE.Color(trimDef.color).getHexString() : '#ff2b3d';
 
   // back wall branding
-  const logo = textPlane('AIMFORGE', { w: 22, h: 4, color: '#f3f5f8', glow: glowCol, font: '800 168px "Oxanium", "Rajdhani", sans-serif' });
+  const logo = textPlane('VOIDLINE', { w: 22, h: 4, color: '#f3f5f8', glow: glowCol, font: '800 168px "Oxanium", "Rajdhani", sans-serif' });
   logo.position.set(0, 6.4, ARENA.minZ + 0.03); group.add(logo);
   const markTex = new THREE.TextureLoader().load('assets/logo/aimforge-mark.svg');
   markTex.colorSpace = THREE.SRGBColorSpace;

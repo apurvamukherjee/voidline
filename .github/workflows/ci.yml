@@ -12,5 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # No build or test suite yet; this catches syntax errors in every module.
-      - run: for f in js/*.js; do node --check "$f"; done
+      # No build step; this catches syntax errors in every module.
+      - run: for f in js/*.js js/content/*.js; do node --check "$f"; done
+      # Story data, campaign rules and save migration (modules that don't need three.js).
+      - run: node --test

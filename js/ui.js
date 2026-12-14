@@ -1,10 +1,12 @@
 import { WEAPONS, PRIMARIES, SECONDARIES, MELEES, weaponRatings } from './weapons.js';
 import { meleeRatings } from './knives.js';
 import { OPERATORS, operatorColors } from './avatar.js';
-import { MODES, DIFFICULTIES } from './modes.js';
+import { MODES, DIFFICULTIES, DURATIONS } from './modes.js';
 import { THEMES, MAP_IDS } from './maps.js';
 import { DEFAULTS } from './storage.js';
 import { fmtTime } from './hud.js';
+import { PARTS } from './content/index.js';
+import { MISSIONS, REGIONS, CODEX, CHARACTERS, missionsIn, missionState, regionState, nextMission, objectiveLabel, rank, unlockedAccents, unlockLabel, partProgress } from './campaign.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -44,10 +46,11 @@ export class Menu {
   constructor(game) {
     this.g = game;
     this.p = game.profile;
-    this.tab = 'play';
+    this.tab = 'story';
     this.detailId = this.p.loadout.primary;
     $('load-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
     this.buildTabs();
+    this.buildStory();
     this.buildPlay();
     this.buildLoadout();
     this.buildOperator();
@@ -64,7 +67,7 @@ export class Menu {
 
   show(v) {
     $('menu').classList.toggle('hidden', !v);
-    if (v) { this.refreshPlay(); this.buildCareer(); this.setTab(this.tab); }
+    if (v) { this.refreshPlay(); this.buildCareer(); this.buildAccents(); this.refreshOperator(); this.refreshStory(); this.setTab(this.tab); }
   }
 
   save() { this.g.save(); }
@@ -85,6 +88,87 @@ export class Menu {
     this.g.setShowcase(t === 'loadout' ? this.detailId : null);
     document.querySelector('.drag-hint').classList.toggle('hidden', t === 'loadout');
     if (t === 'career') this.buildCareer();
+  }
+
+  // ------------------------------------------------------------ story
+  buildStory() {
+    const part = PARTS[0];
+    $('story-part').textContent = `${part.title} · ${part.name}`;
+    $('story-summary').textContent = part.summary;
+    const map = $('world-map');
+    const pts = part.regions.map(r => `${r.x},${r.y}`).join(' ');
+    map.innerHTML = `<svg class="wm-route" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}"/></svg>`;
+    for (const r of part.regions) {
+      const b = h('button', 'wm-node');
+      b.dataset.region = r.id;
+      b.style.left = r.x + '%'; b.style.top = r.y + '%';
+      b.innerHTML = `<i></i><span>${esc(r.name)}</span>`;
+      b.addEventListener('click', () => { this.region = r.id; this.missionId = null; this.refreshStory(); });
+      map.appendChild(b);
+    }
+    $('mission-list').addEventListener('click', (e) => {
+      const c = e.target.closest('[data-mission]'); if (!c) return;
+      this.missionId = c.dataset.mission; this.refreshStory();
+    });
+    $('mission-list').addEventListener('dblclick', (e) => {
+      const c = e.target.closest('[data-mission]');
+      if (c && missionState(this.p.campaign, c.dataset.mission) !== 'locked') this.g.startMission(c.dataset.mission);
+    });
+    $('briefing').addEventListener('click', (e) => {
+      if (e.target.closest('#btn-mission') && this.missionId) this.g.startMission(this.missionId);
+    });
+    this.refreshStory();
+  }
+
+  // after a mission, come back to the Story tab on whatever the story offers next
+  focusStory() {
+    this.tab = 'story';
+    this.region = null;
+    this.missionId = null;
+  }
+
+  refreshStory() {
+    const C = this.p.campaign;
+    const part = PARTS[0];
+    const nm = nextMission(C);
+    if (!this.region) this.region = nm ? nm.region : part.regions[0].id;
+    if (!this.missionId && nm && nm.region === this.region) this.missionId = nm.id;
+    const rk = rank(C.xp), pr = partProgress(C, part);
+    $('story-rank').innerHTML = `<div><small>Rank ${rk.level}</small><b>${esc(rk.title)}</b><div class="bar"><i style="width:${Math.round(rk.into / rk.next * 100)}%"></i></div></div>`
+      + `<div><small>Marks</small><b>${C.marks.toLocaleString()}</b></div><div><small>Stars</small><b>${pr.stars}/${pr.maxStars}</b></div>`;
+    for (const b of $('world-map').querySelectorAll('.wm-node')) {
+      const st = regionState(C, b.dataset.region);
+      b.className = `wm-node ${st}${b.dataset.region === this.region ? ' active' : ''}`;
+      b.disabled = st === 'locked';
+    }
+    const r = REGIONS[this.region];
+    const rs = regionState(C, r.id);
+    $('region-info').innerHTML = `<div class="label">${esc(r.name)}${rs === 'soon' ? ' · Coming in Part 2' : ''}</div><p class="muted">${esc(r.blurb)}</p>`;
+    const stars = (m) => { const n = C.missions[m.id]?.stars || 0; return '★'.repeat(n) + '☆'.repeat(m.objectives.length - n); };
+    $('mission-list').innerHTML = missionsIn(r.id).map((m) => {
+      const st = missionState(C, m.id);
+      return `<button class="card mission-card ${st}${m.id === this.missionId ? ' active' : ''}" data-mission="${m.id}">
+        <div class="mc-top"><span class="mc-name">${esc(m.title)}</span><span class="mc-tag">${st === 'locked' ? 'Locked' : stars(m)}</span></div>
+        <div class="mi-sub">${esc(MODES[m.mode].name)} · ${esc(DIFFICULTIES[m.difficulty].label)} · ${m.duration}s</div></button>`;
+    }).join('');
+    const m = this.missionId && MISSIONS[this.missionId];
+    const brief = $('briefing');
+    brief.classList.toggle('hidden', !m || m.region !== r.id);
+    if (m && m.region === r.id) {
+      const st = missionState(C, m.id);
+      const lines = m.briefing.map(([who, text]) => `<p class="line"><b>${esc(CHARACTERS[who]?.name ?? who)}</b> ${esc(text)}</p>`).join('');
+      const objs = m.objectives.map((o, i) => `<li>${i === 0 ? '<em>Required</em> ' : '<em>Bonus</em> '}${esc(objectiveLabel(o))}</li>`).join('');
+      const rw = m.rewards || {};
+      const rwText = [`${rw.xp || 0} XP`, `${rw.marks || 0} marks`, ...(rw.unlocks || []).map(unlockLabel)].join(' · ');
+      brief.innerHTML = `<div class="label">Briefing · ${esc(m.title)}</div>${lines}
+        <ul class="objectives">${objs}</ul>
+        <div class="muted rewards">First clear: ${esc(rwText)}</div>
+        <button id="btn-mission" class="btn-primary"${st === 'locked' ? ' disabled' : ''}>${st === 'locked' ? 'Locked' : st === 'cleared' ? 'Replay' : 'Start'} <span>▶</span></button>`;
+    }
+    const files = C.unlocks.filter(u => u.startsWith('codex:')).map(u => CODEX[u.slice(6)]).filter(Boolean);
+    $('codex').innerHTML = files.length
+      ? files.map(f => `<div class="codex-file"><b>${esc(f.title)}</b><p>${esc(f.text)}</p></div>`).join('')
+      : '<p class="muted">Clear missions to open character files.</p>';
   }
 
   // ------------------------------------------------------------ play
@@ -116,7 +200,7 @@ export class Menu {
       }
     };
     seg($('seg-diff'), Object.keys(DIFFICULTIES), 'difficulty', v => DIFFICULTIES[v].label);
-    seg($('seg-dur'), [30, 60, 90], 'duration', v => `${v}s`);
+    seg($('seg-dur'), DURATIONS, 'duration', v => `${v}s`);
     $('btn-deploy').addEventListener('click', () => this.g.startRun());
   }
 
@@ -237,7 +321,8 @@ export class Menu {
         el.appendChild(b);
       }
     };
-    sw($('sw-accent'), ACCENTS, 'accent');
+    this.sw = sw;
+    this.buildAccents();
     sw($('sw-armor'), ARMORS, 'armor');
     const cs = $('callsign');
     cs.value = this.p.operator.name;
@@ -246,6 +331,13 @@ export class Menu {
       this.save(); this.updateChip();
     });
     this.refreshOperator();
+  }
+
+  // story unlocks add accent colours after the built-in ones
+  buildAccents() {
+    const el = $('sw-accent');
+    el.innerHTML = '';
+    this.sw(el, [...ACCENTS, ...unlockedAccents(this.p.campaign).filter(c => !ACCENTS.includes(c))], 'accent');
   }
 
   applyOp() {
@@ -397,7 +489,7 @@ export class Menu {
   }
 
   showResults(r) {
-    $('res-mode').textContent = `${r.mode.name} · ${r.diff.label} · ${r.map}${r.timed ? '' : ' · Free'}`;
+    $('res-mode').textContent = r.mission ? `${r.mission.def.title} · ${REGIONS[r.mission.def.region].name}` : `${r.mode.name} · ${r.diff.label} · ${r.map}${r.timed ? '' : ' · Free'}`;
     $('res-score').textContent = r.score.toLocaleString();
     $('res-best').classList.toggle('hidden', !r.isBest);
     const d = r.score - r.prevBest;
@@ -413,7 +505,23 @@ export class Menu {
       ...Object.entries(r.extra),
     ];
     $('res-grid').innerHTML = rows.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
+    this.renderMissionResult(r.mission);
     $('results').classList.remove('hidden');
+  }
+
+  renderMissionResult(mr) {
+    const box = $('res-mission');
+    box.classList.toggle('hidden', !mr);
+    $('res-title').textContent = mr ? (mr.result.cleared ? 'Mission complete' : 'Mission failed') : 'Session complete';
+    $('btn-again').firstChild.textContent = mr ? 'Retry mission ' : 'Play again ';
+    if (!mr) return;
+    const { result, reward, def } = mr;
+    const objs = result.objectives.map(o => `<li class="${o.met ? 'met' : ''}">${o.met ? '✓' : '✗'} ${esc(o.label)}</li>`).join('');
+    const got = [reward.xp && `+${reward.xp} XP`, reward.marks && `+${reward.marks} marks`, ...reward.unlocks.map(unlockLabel)].filter(Boolean);
+    const debrief = result.cleared ? def.debrief.map(([who, text]) => `<p class="line"><b>${esc(CHARACTERS[who]?.name ?? who)}</b> ${esc(text)}</p>`).join('') : '';
+    const end = result.cleared && def.finale ? '<p class="part-end">Part 1 complete. Part 2 opens in the Verdant Breach.</p>' : '';
+    box.innerHTML = `<div class="res-stars">${'★'.repeat(result.stars)}${'☆'.repeat(result.objectives.length - result.stars)}</div>
+      <ul class="objectives">${objs}</ul>${got.length ? `<div class="res-rewards">${esc(got.join(' · '))}</div>` : ''}${debrief}${end}`;
   }
 
   // ------------------------------------------------------------ drag-rotate avatar

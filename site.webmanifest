@@ -1,6 +1,6 @@
 {
-  "name": "AIMFORGE: 3D Aim Trainer by Apurva",
-  "short_name": "AIMFORGE",
+  "name": "VOIDLINE: a story shooter by Apurva",
+  "short_name": "VOIDLINE",
   "description": "First-person 3D aim trainer in your browser.",
   "start_url": "./",
   "scope": "./",

@@ -8,6 +8,8 @@ export const DIFFICULTIES = {
   hard: { label: 'Hard', size: 0.72, speed: 1.4, life: 0.8 },
 };
 
+export const DURATIONS = [30, 60, 90];
+
 export const MODES = {
   gridshot: { name: 'Gridshot', tag: 'Speed · Clicking', timed: true, desc: 'Three targets on a grid, always. Destroy them as fast as you can — streaks add bonus points.', tip: 'Don\'t chase accuracy over speed: rhythm wins Gridshot.' },
   flick: { name: 'Reflex Flick', tag: 'Reaction · Flicks', timed: true, desc: 'A single target appears anywhere in your view and vanishes quickly. Reaction time is measured.', tip: 'Keep your crosshair centred between targets to minimise flick distance.' },

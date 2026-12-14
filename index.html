@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AIMFORGE: 3D Aim Trainer by Apurva</title>
-  <meta name="description" content="AIMFORGE by Apurva: a first-person 3D aim trainer in your browser. 5 guns, 5 animated knives, 4 operators and 5 training modes.">
+  <title>VOIDLINE: a story shooter by Apurva</title>
+  <meta name="description" content="VOIDLINE by Apurva: a first-person story shooter in your browser. Part 1, The Crossing: eight missions across a city split by a tear in space.">
   <meta name="author" content="Apurva Mukherjee">
   <meta name="theme-color" content="#ff2b3d">
   <meta name="color-scheme" content="dark">
@@ -16,18 +16,18 @@
   <link rel="manifest" href="site.webmanifest">
   <!-- link previews (Open Graph / Twitter) -->
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="AIMFORGE">
-  <meta property="og:title" content="AIMFORGE: 3D Aim Trainer by Apurva">
+  <meta property="og:site_name" content="VOIDLINE">
+  <meta property="og:title" content="VOIDLINE: a story shooter by Apurva">
   <meta property="og:description" content="First-person 3D aim trainer in your browser. 5 guns, 5 animated knives, 4 operators, 5 training modes.">
-  <meta property="og:url" content="https://apurvamukherjee.github.io/aim-forge/">
-  <meta property="og:image" content="https://apurvamukherjee.github.io/aim-forge/assets/og-image.png">
+  <meta property="og:url" content="https://apurvamukherjee.github.io/voidline/">
+  <meta property="og:image" content="https://apurvamukherjee.github.io/voidline/assets/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="AIMFORGE logo: a red hexagonal badge with a reticle and an A-shaped sight">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="AIMFORGE: 3D Aim Trainer by Apurva">
+  <meta name="twitter:title" content="VOIDLINE: a story shooter by Apurva">
   <meta name="twitter:description" content="First-person 3D aim trainer in your browser. 5 guns, 5 animated knives, 4 operators, 5 training modes.">
-  <meta name="twitter:image" content="https://apurvamukherjee.github.io/aim-forge/assets/og-image.png">
+  <meta name="twitter:image" content="https://apurvamukherjee.github.io/voidline/assets/og-image.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;600;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -41,7 +41,7 @@
   <div id="loading" class="screen">
     <div class="load-bg"></div>
     <div class="load-inner">
-      <div class="logo big"><img class="logo-mark" src="assets/logo/aimforge-mark.svg" alt="" width="512" height="512"><span>AIM<b>FORGE</b></span></div>
+      <div class="logo big"><img class="logo-mark" src="assets/logo/aimforge-mark.svg" alt="" width="512" height="512"><span>VOID<b>LINE</b></span></div>
       <div class="load-tag">FIRST-PERSON TACTICAL AIM TRAINING</div>
       <div class="load-by">BY <b>APURVA</b></div>
       <div class="load-bar"><div id="load-bar-fill"></div></div>
@@ -49,15 +49,16 @@
       <div id="load-enter" class="load-enter hidden">CLICK OR PRESS ANY KEY TO ENTER</div>
       <div class="load-tip"><b>TIP</b> <span id="load-tip"></span></div>
     </div>
-    <noscript><p class="noscript">AIMFORGE needs JavaScript and WebGL.</p></noscript>
+    <noscript><p class="noscript">VOIDLINE needs JavaScript and WebGL.</p></noscript>
   </div>
 
   <!-- ============================ MAIN MENU ============================ -->
   <div id="menu" class="screen hidden">
     <header class="topbar">
-      <div class="logo"><img class="logo-mark" src="assets/logo/aimforge-mark.svg" alt="" width="512" height="512"><span>AIM<b>FORGE</b></span></div>
+      <div class="logo"><img class="logo-mark" src="assets/logo/aimforge-mark.svg" alt="" width="512" height="512"><span>VOID<b>LINE</b></span></div>
       <nav class="tabs" id="tabs">
-        <button data-tab="play" class="active">Play</button>
+        <button data-tab="story" class="active">Story</button>
+        <button data-tab="play">Training</button>
         <button data-tab="loadout">Loadout</button>
         <button data-tab="operator">Operator</button>
         <button data-tab="settings">Settings</button>
@@ -70,8 +71,22 @@
     </header>
 
     <main class="panel-wrap">
+      <!-- STORY -->
+      <section class="panel" data-panel="story">
+        <h2 class="panel-title">Story</h2>
+        <div class="label" id="story-part"></div>
+        <p class="muted story-summary" id="story-summary"></p>
+        <div class="story-rank" id="story-rank"></div>
+        <div class="world-map" id="world-map"></div>
+        <div id="region-info"></div>
+        <div id="mission-list" class="mission-list"></div>
+        <div id="briefing" class="briefing hidden"></div>
+        <div class="label">Character files</div>
+        <div id="codex" class="codex"></div>
+      </section>
+
       <!-- PLAY -->
-      <section class="panel" data-panel="play">
+      <section class="panel hidden" data-panel="play">
         <h2 class="panel-title">Select Training</h2>
         <div class="dbl-hint">Double-click a mode or map to play</div>
         <div id="mode-list" class="mode-list"></div>
@@ -138,7 +153,7 @@
       <span><kbd>R</kbd> reload</span><span><kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd>/<kbd>Q</kbd> swap</span><span><kbd>F</kbd> inspect (loop)</span><span><kbd>Shift</kbd> sprint</span><span><kbd>Ctrl</kbd> crouch</span><span><kbd>Space</kbd> jump</span><span><kbd>Esc</kbd> pause</span>
     </footer>
     <div class="drag-hint">◀ drag to rotate ▶</div>
-    <div id="touch-warn" class="touch-warn hidden">AIMFORGE is built for mouse &amp; keyboard. Connect a mouse for the full experience.</div>
+    <div id="touch-warn" class="touch-warn hidden">VOIDLINE is built for mouse &amp; keyboard. Connect a mouse for the full experience.</div>
   </div>
 
   <!-- ============================ HUD ============================ -->
@@ -200,9 +215,10 @@
   <div id="results" class="overlay hidden">
     <div class="modal results">
       <div class="res-head">
-        <div><div class="label" id="res-mode">Gridshot · Normal</div><h2>Session complete</h2></div>
+        <div><div class="label" id="res-mode">Gridshot · Normal</div><h2 id="res-title">Session complete</h2></div>
         <div id="res-best" class="res-best hidden">NEW PERSONAL BEST</div>
       </div>
+      <div id="res-mission" class="res-mission hidden"></div>
       <div class="res-score"><span id="res-score">0</span><small>SCORE</small><em id="res-delta" class="res-delta"></em></div>
       <div class="res-grid" id="res-grid"></div>
       <div class="modal-btns">

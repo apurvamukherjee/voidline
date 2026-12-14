@@ -1,14 +1,16 @@
-# AIMFORGE
+# VOIDLINE
 
-A free aim trainer for FPS players that runs in your browser, with nothing to install. **[▶ Play online](https://apurvamukherjee.github.io/aim-forge/)**
+A first-person story shooter that runs in your browser, with nothing to install. A city is split by a tear in space. You run packages across the line for the Kestrel Syndicate, until the run your own sibling planned sells you to the Wardens. **Part 1, The Crossing**, has eight missions across five regions of the world map; later parts are added as data.
 
 ```bash
-git clone https://github.com/apurvamukherjee/aim-forge && cd aim-forge && python3 -m http.server 8000
+git clone https://github.com/apurvamukherjee/voidline && cd voidline && python3 -m http.server 8000
 ```
+
+VOIDLINE is built on the engine of [AIMFORGE](https://github.com/apurvamukherjee/aim-forge), and its training modes are still in the game under **Training**. The trailer, screenshots and logo below are from AIMFORGE.
 
 ![Demo: a few seconds of Gridshot](docs/media/demo.gif)
 
-[![CI](https://github.com/apurvamukherjee/aim-forge/actions/workflows/ci.yml/badge.svg)](https://github.com/apurvamukherjee/aim-forge/actions/workflows/ci.yml) · [Trailer](#trailer) · [Run it](#run-it) · [Controls](#controls) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
+[![CI](https://github.com/apurvamukherjee/voidline/actions/workflows/ci.yml/badge.svg)](https://github.com/apurvamukherjee/voidline/actions/workflows/ci.yml) · [Trailer](#trailer) · [Run it](#run-it) · [Controls](#controls) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 
 <img src="docs/media/banner.png" alt="AIMFORGE: first-person 3D aim trainer, by Apurva" width="100%">
 
@@ -22,7 +24,7 @@ A 66-second cinematic rendered frame by frame from the real game, with an **orig
 
 | | |
 | --- | --- |
-| ▶ **Watch / download** | [aimforge-trailer.mp4](docs/media/aimforge-trailer.mp4) (1280×720, H.264 + AAC, 8 MB) · [direct download](https://github.com/apurvamukherjee/aim-forge/raw/main/docs/media/aimforge-trailer.mp4) |
+| ▶ **Watch / download** | [aimforge-trailer.mp4](docs/media/aimforge-trailer.mp4) (1280×720, H.264 + AAC, 8 MB) · [direct download](https://github.com/apurvamukherjee/voidline/raw/main/docs/media/aimforge-trailer.mp4) |
 | 0:00 | Loading screen |
 | 0:01 | Main menu: operator on the 3D stage |
 | 0:05 | Operators: Ronin, Nova, Moss, Specter |
@@ -84,9 +86,9 @@ Six themed maps share one arena footprint and cover layout, so scores compare fa
 
 ## Run it
 
-AIMFORGE is a static site. It uses ES modules, so it must be **served over HTTP**: double-clicking `index.html` won't work.
+VOIDLINE is a static site. It uses ES modules, so it must be **served over HTTP**: double-clicking `index.html` won't work.
 
-1. [Download the zip](https://github.com/apurvamukherjee/aim-forge/archive/refs/heads/main.zip) and unzip it, or clone the repo.
+1. [Download the zip](https://github.com/apurvamukherjee/voidline/archive/refs/heads/main.zip) and unzip it, or clone the repo.
 2. Start any static server in the folder:
 
    ```bash
@@ -94,7 +96,7 @@ AIMFORGE is a static site. It uses ES modules, so it must be **served over HTTP*
    ```
 
    (`npx serve` works too.)
-3. Open <http://localhost:8000> and click **Deploy**.
+3. Open <http://localhost:8000>, pick a mission in **Story** and press **Start**.
 
 **GitHub Pages:** go to *Settings → Pages → Deploy from branch → `main` / root*. Three.js is vendored in `vendor/`, so nothing is fetched from a CDN. The only network request is for Google Fonts, and the game falls back to system fonts without it.
 
@@ -104,9 +106,16 @@ Requirements: a desktop browser with WebGL 2, a mouse and a keyboard. On touch d
 
 ## What's in it (current state)
 
+### Story (Part 1: The Crossing)
+- **World map:** five regions, each one of the existing maps (Kestrel Yard, the Glass Flats, Warden Block Nine, Coldwater Relay, Kestrel Spire). Regions open as the story moves; the Verdant Breach is held for Part 2.
+- **Missions:** eight, each a training mode with its own difficulty, length and three objectives. The first objective clears the mission, and every objective met is a star.
+- **Briefings and debriefs:** short scenes with the cast before and after each mission.
+- **Progress:** XP and rank, marks for clears and new stars, character files that open as you go, and new operator accent colours.
+- Story data lives in `js/content/`, one file per part, so a new part is a new data file.
+
 ### Screens
 - **Loading screen:** staged loader (renderer → arena → weapons → operator → bots → shader compile) with a progress bar and tips.
-- **Main menu:** live 3D stage with your operator holding the selected primary (drag to rotate). Tabs: **Play · Loadout · Operator · Settings · Career**.
+- **Main menu:** live 3D stage with your operator holding the selected primary (drag to rotate). Tabs: **Story · Training · Loadout · Operator · Settings · Career**.
 - **In-game HUD:** score, timer, accuracy, mode stats, ammo, weapon slots, reload bar, kill feed, floating damage numbers (gold for headshots), hitmarkers, a dynamic crosshair that shows spread, and a 3-2-1 countdown.
 - **Pause** (`Esc`): resume, restart, finish, quit, plus quick settings. **Results:** score, accuracy, hits per second, best streak, mode-specific stats and a personal-best badge.
 
@@ -150,7 +159,7 @@ Timed modes offer **Easy / Normal / Hard** (target size, speed and lifetime) and
 
 ### Settings and progress
 - CS-scale sensitivity (cm/360 at 800 DPI is shown), ADS multiplier, horizontal FOV, crosshair style (cross, cross + dot, dot, circle, T), colour and size, dynamic crosshair, hold or toggle ADS, auto-reload, FPS counter, graphics quality (High: soft shadows, ambient occlusion, bloom, colour grade and film grain; Medium: shadows, bloom and colour grade; Performance: none of these).
-- **Career:** personal bests per mode, difficulty and duration, the last 15 sessions, and lifetime totals (shots, accuracy, kills, headshots, time trained). Everything is saved in `localStorage`.
+- **Career:** personal bests per mode, difficulty and duration, the last 15 sessions, and lifetime totals (shots, accuracy, kills, headshots, time trained). Everything is saved in `localStorage`. An AIMFORGE save is carried over the first time VOIDLINE loads, and any id the game no longer knows falls back to its default.
 
 ---
 
@@ -185,9 +194,11 @@ js/maps.js        the six map themes: skies, surfaces, props, weather
 js/modes.js       training modes, targets, bots, difficulty
 js/effects.js     tracers, bullet holes, sparks, muzzle light
 js/hud.js         in-game HUD
-js/ui.js          menu tabs, loadout, operator, settings, career, pause, results
+js/ui.js          menu tabs, story map and briefings, loadout, operator, settings, career, pause, results
 js/audio.js       synthesized WebAudio sound effects
-js/storage.js     saved profile (settings, loadout, bests, history)
+js/storage.js     saved profile v2 (settings, loadout, bests, history, campaign), migration and validation
+js/campaign.js    story rules: mission unlocks, objectives, stars, rewards, rank
+js/content/       story data, one file per part (part1.js: The Crossing)
 js/render.js      render pipeline: quality tiers, HDR post-processing, sky lighting
 vendor/           three.js r160 and its post-processing addons (MIT)
 docs/media/       trailer (MP4 + subtitles + GIF), screenshots, README banner
