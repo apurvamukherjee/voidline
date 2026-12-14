@@ -4,30 +4,44 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
-// Graphics tiers. `post` routes the frame through an HDR composer (bloom, tone
-// mapping and the grade pass); without it the renderer draws straight to the canvas.
+// Graphics tiers. `post` routes the frame through an HDR composer (ambient
+// occlusion, bloom, tone mapping and the grade pass); without it the renderer
+// draws straight to the canvas.
 export const QUALITY = {
-  low: { pixelRatio: 1, shadows: false, shadowMap: 0, post: false, msaa: 0, bloomScale: 0, grade: false, detailMaps: false, extras: false },
-  medium: { pixelRatio: 1.5, shadows: true, shadowMap: 1024, post: true, msaa: 2, bloomScale: 0.5, grade: false, detailMaps: true, extras: true },
-  high: { pixelRatio: 2, shadows: true, shadowMap: 2048, post: true, msaa: 4, bloomScale: 1, grade: true, detailMaps: true, extras: true },
+  low: { pixelRatio: 1, shadows: false, shadowMap: 0, post: false, msaa: 0, ao: false, bloomScale: 0, grade: false, grain: 0, detailMaps: false, extras: false },
+  medium: { pixelRatio: 1.5, shadows: true, shadowMap: 1024, post: true, msaa: 2, ao: false, bloomScale: 0.5, grade: true, grain: 0, detailMaps: true, extras: true },
+  high: { pixelRatio: 2, shadows: true, shadowMap: 2048, post: true, msaa: 4, ao: true, bloomScale: 1, grade: true, grain: 0.035, detailMaps: true, extras: true },
 };
+
+// Neutral grade; maps override parts of it through their theme's `grade`.
+export const DEFAULT_GRADE = { contrast: 1.05, saturation: 1.08, tint: [1, 1, 1], lift: [0, 0, 0], vignette: 0.35 };
 
 export const qualityTier = (name) => QUALITY[name] || QUALITY.high;
 
-// Vignette and film grain, applied after tone mapping so it works on display values.
+// Colour grade (lift, tint, contrast, saturation), vignette and film grain,
+// applied after tone mapping so it works on display values.
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vignette: { value: 0.35 }, grain: { value: 0.035 } },
+  uniforms: {
+    tDiffuse: { value: null }, time: { value: 0 }, vignette: { value: 0.35 }, grain: { value: 0.035 },
+    contrast: { value: 1 }, saturation: { value: 1 }, tint: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: new THREE.Vector3() },
+  },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
-    uniform float time, vignette, grain;
+    uniform float time, vignette, grain, contrast, saturation;
+    uniform vec3 tint, lift;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
+      c.rgb = lift + c.rgb * tint * (1.0 - lift);
+      c.rgb = (c.rgb - 0.5) * contrast + 0.5;
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = clamp(mix(vec3(l), c.rgb, saturation), 0.0, 1.0);
       float r = length((vUv - 0.5) * vec2(1.15, 1.0));
       c.rgb *= 1.0 - vignette * smoothstep(0.35, 0.85, r);
       c.rgb += (hash(gl_FragCoord.xy + fract(time) * 97.0) - 0.5) * grain;
@@ -71,6 +85,8 @@ export class RenderPipeline {
     this.viewPass.clear = false;
     this.viewPass.clearDepth = true;
     c.addPass(this.worldPass);
+    // ambient occlusion is inserted here on first render, once a camera exists,
+    // so it shades the world but not the viewmodel drawn over it
     c.addPass(this.viewPass);
     if (t.bloomScale > 0) {
       // threshold is in linear HDR: only emissive glow pushed above 1 (neon, lamps, flashes) blooms
@@ -81,7 +97,12 @@ export class RenderPipeline {
       this.bloom = bloom;
     }
     c.addPass(new OutputPass());
-    if (t.grade) { this.grade = new ShaderPass(GradeShader); c.addPass(this.grade); }
+    if (t.grade) {
+      this.grade = new ShaderPass(GradeShader);
+      this.grade.uniforms.grain.value = t.grain;
+      c.addPass(this.grade);
+      this.setGrade(this.gradeSettings);
+    }
     this.composer = c;
   }
 
@@ -89,7 +110,23 @@ export class RenderPipeline {
     if (!this.composer) return;
     for (const p of this.composer.passes) if (p.dispose) p.dispose();
     this.composer.dispose();
-    this.composer = this.worldPass = this.viewPass = this.bloom = this.grade = null;
+    this.composer = this.worldPass = this.viewPass = this.bloom = this.grade = this.ao = null;
+  }
+
+  // Per-map colour grade; missing fields fall back to DEFAULT_GRADE.
+  setGrade(g = {}) {
+    this.gradeSettings = g;
+    if (!this.grade) return;
+    const v = { ...DEFAULT_GRADE, ...g }, u = this.grade.uniforms;
+    u.contrast.value = v.contrast; u.saturation.value = v.saturation; u.vignette.value = v.vignette;
+    u.tint.value.fromArray(v.tint); u.lift.value.fromArray(v.lift);
+  }
+
+  addAmbientOcclusion(scene, camera) {
+    const ao = new GTAOPass(scene, camera, 1, 1, undefined, { radius: 0.5, distanceExponent: 1, thickness: 1, scale: 1, samples: 12 });
+    ao.blendIntensity = 0.85;
+    this.composer.insertPass(ao, 1);
+    this.ao = ao;
   }
 
   setSize(w, h) {
@@ -112,6 +149,8 @@ export class RenderPipeline {
       if (view) { r.clearDepth(); r.render(view.scene, view.camera); }
       return;
     }
+    if (this.tier.ao && !this.ao) this.addAmbientOcclusion(scene, camera);
+    if (this.ao) { this.ao.scene = scene; this.ao.camera = camera; }
     this.worldPass.scene = scene; this.worldPass.camera = camera;
     this.viewPass.enabled = !!view;
     if (view) { this.viewPass.scene = view.scene; this.viewPass.camera = view.camera; }

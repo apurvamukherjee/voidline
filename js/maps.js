@@ -255,6 +255,7 @@ function jungleTree(g, x, z, h = 8) {
 // ---------- the themes -----------------------------------------------------
 export const THEMES = {
   range: {
+    grade: { tint: [0.96, 1.0, 1.06], contrast: 1.08 },
     name: 'Training Facility', tag: 'Night · Floodlit range', sub: 'TRAINING FACILITY  ·  RANGE 01',
     thumb: 'linear-gradient(180deg,#05070c,#0e1622 50%,#2a2f3a 70%,#1c1f24)',
     sky: () => skyTexture({ stops: [[0, '#05070c'], [0.35, '#0e1622'], [0.5, '#2a2f3a'], [0.53, '#3b2a24'], [1, '#0b0c10']], stars: 500 }),
@@ -263,6 +264,7 @@ export const THEMES = {
     trim: 'accent', poles: true, lamps: 0xffe7c4, weather: null,
   },
   sunscorch: {
+    grade: { tint: [1.06, 1.0, 0.9], saturation: 1.12, lift: [0.02, 0.01, 0] },
     name: 'Sunscorch', tag: 'Desert outpost · Sunset', sub: 'SUNSCORCH  ·  OUTPOST 02',
     thumb: 'linear-gradient(180deg,#3b2a5a,#c0567a 30%,#ff8a4c 48%,#ffc27a 55%,#8a5a3a 62%,#c99a63)',
     sky: () => skyTexture({
@@ -292,6 +294,7 @@ export const THEMES = {
     },
   },
   frostbite: {
+    grade: { tint: [0.95, 1.0, 1.08], saturation: 0.92, contrast: 1.04 },
     name: 'Frostbite', tag: 'Arctic station · Snowfall', sub: 'FROSTBITE  ·  STATION 03',
     thumb: 'linear-gradient(180deg,#8aa0b8,#cfdbe6 45%,#e8eef3 55%,#9fb0c0 62%,#e9eff5)',
     sky: () => skyTexture({
@@ -321,6 +324,7 @@ export const THEMES = {
     },
   },
   neon: {
+    grade: { tint: [1.02, 0.96, 1.08], saturation: 1.2, contrast: 1.1 },
     name: 'Neon District', tag: 'Rooftop city · Night rain', sub: 'NEON DISTRICT  ·  BLOCK 04',
     thumb: 'linear-gradient(180deg,#05030c,#1a0b2e 40%,#3a1a4a 50%,#ff2bd6 52%,#120a1a 56%,#16151b)',
     sky: () => skyTexture({
@@ -361,6 +365,7 @@ export const THEMES = {
     },
   },
   overgrowth: {
+    grade: { tint: [0.97, 1.04, 0.95], saturation: 1.1, lift: [0, 0.015, 0.01] },
     name: 'Overgrowth', tag: 'Jungle ruins · Fireflies', sub: 'OVERGROWTH  ·  RUINS 05',
     thumb: 'linear-gradient(180deg,#5f8fb0,#b9d6c4 40%,#e8e6c0 50%,#2f5a22 56%,#4b5a2c)',
     sky: () => skyTexture({
@@ -392,6 +397,7 @@ export const THEMES = {
     },
   },
   rustyard: {
+    grade: { tint: [1.05, 0.99, 0.92], contrast: 1.07 },
     name: 'Rust Yard', tag: 'Container port · Dusk', sub: 'RUST YARD  ·  DOCK 06',
     thumb: 'linear-gradient(180deg,#1c2440,#4a4a6a 35%,#c8704a 45%,#ffb070 50%,#2a2a30 55%,#4c4b4a)',
     sky: () => skyTexture({

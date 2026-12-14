@@ -149,7 +149,7 @@ Switching to the knife plays its flourish instantly, and `F` loops the inspect u
 Timed modes offer **Easy / Normal / Hard** (target size, speed and lifetime) and **30 / 60 / 90 s**, and every mode can be played on any of the six maps.
 
 ### Settings and progress
-- CS-scale sensitivity (cm/360 at 800 DPI is shown), ADS multiplier, horizontal FOV, crosshair style (cross, cross + dot, dot, circle, T), colour and size, dynamic crosshair, hold or toggle ADS, auto-reload, FPS counter, graphics quality (High: soft shadows, bloom and film grade; Medium: shadows and bloom; Performance: neither).
+- CS-scale sensitivity (cm/360 at 800 DPI is shown), ADS multiplier, horizontal FOV, crosshair style (cross, cross + dot, dot, circle, T), colour and size, dynamic crosshair, hold or toggle ADS, auto-reload, FPS counter, graphics quality (High: soft shadows, ambient occlusion, bloom, colour grade and film grain; Medium: shadows, bloom and colour grade; Performance: none of these).
 - **Career:** personal bests per mode, difficulty and duration, the last 15 sessions, and lifetime totals (shots, accuracy, kills, headshots, time trained). Everything is saved in `localStorage`.
 
 ---

@@ -302,6 +302,7 @@ class Game {
     this.state = 'menu';
     this.teardownRun();
     this.renderer.toneMappingExposure = 1.05;
+    this.pipeline.setGrade();
     this.hud.show(false);
     $('pause').classList.add('hidden');
     $('results').classList.add('hidden');
@@ -327,6 +328,7 @@ class Game {
     const map = this.session.map || 'range';
     if (!this.world || this.world.map !== map || this.world.quality !== this.profile.settings.quality) { this.buildMap(map); this.renderer.compile(this.scene, this.camera); }
     this.renderer.toneMappingExposure = this.world.exposure;
+    this.pipeline.setGrade(this.world.theme.grade);
     const p = this.player;
     p.pos.set(0, 0, 0); p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = 0.04; p.grounded = true; p.crouch = 0;
     this.recoil.pitch = this.recoil.yaw = 0;

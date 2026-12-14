@@ -286,7 +286,7 @@ export class Menu {
       { k: 'adsToggle', label: 'Toggle ADS (instead of hold)', type: 'toggle' },
       { k: 'autoReload', label: 'Auto reload when empty', type: 'toggle' },
       { k: 'showFps', label: 'Show FPS', type: 'toggle' },
-      { k: 'quality', label: 'Graphics quality', type: 'select', options: [['high', 'High (soft shadows, bloom, film grade, 2× res)'], ['medium', 'Medium (shadows, bloom)'], ['low', 'Performance (no shadows or effects)']] },
+      { k: 'quality', label: 'Graphics quality', type: 'select', options: [['high', 'High (soft shadows, ambient occlusion, bloom, 2× res)'], ['medium', 'Medium (shadows, bloom, colour grade)'], ['low', 'Performance (no shadows or effects)']] },
     ];
   }
 
